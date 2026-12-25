@@ -75,7 +75,8 @@ app.get('/api/items', async (req, res) => {
       type: req.query.type,
       tag: req.query.tag,
       q: req.query.q,
-      sort: req.query.sort
+      sort: req.query.sort,
+      pinnedOnly: req.query.pinnedOnly
     });
     res.json({ items });
   } catch (err) {

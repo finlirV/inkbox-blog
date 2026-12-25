@@ -1,5 +1,5 @@
 const state = {
-  view: 'cards',
+  view: 'explore', // 'explore' | 'pinned' | 'kb' | 'extension'
   settings: null,
   overview: null,
   categories: [],
@@ -16,20 +16,18 @@ const state = {
     mode: 'topic',
     id: null
   },
-  activeItem: null
+  activeItem: null,
+  lightboxItemId: null
 };
 
-const LANG_COLORS = {
-  TypeScript: '#3178C6',
-  JavaScript: '#D6A91A',
-  Python: '#3572A5',
-  Rust: '#B7410E',
-  Go: '#00ADD8',
-  Java: '#B07219',
-  'C++': '#F34B7D',
-  CSS: '#563D7C',
-  HTML: '#E34C26',
-  Shell: '#4E9A06'
+const POSTER_TINTS = {
+  'ai-llm': '#f6efe9',
+  'frontend-design': '#edf3f8',
+  'backend-arch': '#ecf4f0',
+  'cloud-devops': '#efeff7',
+  'tools-productivity': '#f7f3e8',
+  'cs-fundamentals': '#f4efea',
+  'reading-thinking': '#f6eef2'
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -45,18 +43,8 @@ function escapeHtml(str = '') {
 
 function formatNumber(n) {
   const num = Number(n || 0);
-  if (num >= 1000) return `${(num / 1000).toFixed(1)}k`;
+  if (num >= 1000) return `${(num / 1000).toFixed(1)}K`;
   return String(num);
-}
-
-function formatRelativeTime(iso) {
-  if (!iso) return '';
-  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
-  if (diffSec < 60) return '刚刚';
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
-  if (diffSec < 86400 * 30) return `${Math.floor(diffSec / 86400)}d`;
-  return new Date(iso).toLocaleDateString('zh-CN');
 }
 
 function renderSimpleMarkdown(md = '') {
@@ -99,7 +87,7 @@ function showToast(message, isError = false) {
   el.className = `toast${isError ? ' is-error' : ''}`;
   el.textContent = message;
   container.appendChild(el);
-  setTimeout(() => el.remove(), 2600);
+  setTimeout(() => el.remove(), 2500);
 }
 
 async function api(url, options = {}) {
@@ -112,8 +100,31 @@ async function api(url, options = {}) {
   return data;
 }
 
-function getCategoryAccent(categoryId) {
-  return state.categories.find((c) => c.id === categoryId)?.accent || '#8A8377';
+/* ==================== 主题切换 ==================== */
+function initTheme() {
+  const saved = localStorage.getItem('inkbox_theme');
+  const isDark = saved === 'dark';
+  document.documentElement.classList.toggle('dark', isDark);
+  $('#theme-toggle-label').textContent = isDark ? '浅色模式' : '深色模式';
+}
+
+function toggleTheme() {
+  const nextDark = !document.documentElement.classList.contains('dark');
+  document.documentElement.classList.toggle('dark', nextDark);
+  localStorage.setItem('inkbox_theme', nextDark ? 'dark' : 'light');
+  $('#theme-toggle-label').textContent = nextDark ? '浅色模式' : '深色模式';
+}
+
+/* ==================== 数据加载 ==================== */
+function buildItemsQueryUrl() {
+  const params = new URLSearchParams();
+  if (state.view === 'pinned') params.set('pinnedOnly', 'true');
+  if (state.filters.categoryId !== 'all') params.set('categoryId', state.filters.categoryId);
+  if (state.filters.type !== 'all') params.set('type', state.filters.type);
+  if (state.filters.tag) params.set('tag', state.filters.tag);
+  if (state.filters.q.trim()) params.set('q', state.filters.q.trim());
+  params.set('sort', state.filters.sort);
+  return `/api/items?${params.toString()}`;
 }
 
 async function loadAll() {
@@ -134,22 +145,12 @@ async function loadAll() {
     else if (state.categories.length) state.kbSelection = { mode: 'category', id: state.categories[0].id };
   }
 
-  renderHeader();
+  $('#blog-title-nav').textContent = state.settings.blogTitle || '墨匣';
   renderCategoryStrip();
   renderCards();
   renderKnowledgeBase();
   renderExtensionConfig();
   populateFormSelects();
-}
-
-function buildItemsQueryUrl() {
-  const params = new URLSearchParams();
-  if (state.filters.categoryId !== 'all') params.set('categoryId', state.filters.categoryId);
-  if (state.filters.type !== 'all') params.set('type', state.filters.type);
-  if (state.filters.tag) params.set('tag', state.filters.tag);
-  if (state.filters.q.trim()) params.set('q', state.filters.q.trim());
-  params.set('sort', state.filters.sort);
-  return `/api/items?${params.toString()}`;
 }
 
 async function reloadItemsOnly() {
@@ -158,42 +159,57 @@ async function reloadItemsOnly() {
   renderCards();
 }
 
+/* ==================== 视图切换 ==================== */
 function switchView(viewName) {
   state.view = viewName;
-  document.querySelectorAll('.nav-tab').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.view === viewName);
+  const isFeed = viewName === 'explore' || viewName === 'pinned';
+
+  document.querySelectorAll('.feed-nav .nav-pill').forEach((btn) => {
+    const active = btn.dataset.view === viewName;
+    btn.classList.toggle('is-active', active);
+    if (active) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
-  document.querySelectorAll('.view-section').forEach((sec) => {
-    sec.classList.toggle('is-active', sec.id === `view-${viewName}`);
-  });
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  $('#categories-topbar').classList.toggle('is-hidden', !isFeed);
+  $('#view-explore').classList.toggle('is-active', isFeed);
+  $('#view-kb').classList.toggle('is-active', viewName === 'kb');
+  $('#view-extension').classList.toggle('is-active', viewName === 'extension');
+
+  if (isFeed) {
+    reloadItemsOnly();
+  }
+  $('#feed-scroll').scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function renderHeader() {
-  if (!state.settings) return;
-  $('#blog-title-nav').textContent = state.settings.blogTitle;
-}
-
+/* ==================== 渲染：分类胶囊条 ==================== */
 function renderCategoryStrip() {
   if (!state.overview) return;
-  const allChip = `
-    <button type="button" class="cat-chip${state.filters.categoryId === 'all' ? ' is-active' : ''}" data-cat="all">
-      <span>全部</span>
-      <span class="cat-count">${state.overview.totalItems}</span>
-    </button>
+  const allBtn = `
+    <button type="button" class="cat-pill${state.filters.categoryId === 'all' ? ' is-active' : ''}" data-cat="all" aria-pressed="${state.filters.categoryId === 'all'}">全部</button>
   `;
-
-  const chips = state.overview.categories
+  const pills = state.overview.categories
     .map((cat) => `
-      <button type="button" class="cat-chip${state.filters.categoryId === cat.id ? ' is-active' : ''}" data-cat="${cat.id}">
-        <span class="cat-dot" style="background:${cat.accent}"></span>
-        <span>${escapeHtml(cat.name)}</span>
-        <span class="cat-count">${cat.count}</span>
-      </button>
+      <button type="button" class="cat-pill${state.filters.categoryId === cat.id ? ' is-active' : ''}" data-cat="${cat.id}" aria-pressed="${state.filters.categoryId === cat.id}">${escapeHtml(cat.name)}</button>
     `)
     .join('');
 
-  $('#category-strip').innerHTML = allChip + chips;
+  $('#category-strip').innerHTML = allBtn + pills;
+}
+
+/* ==================== 渲染：封面图画廊卡片 ==================== */
+function renderPosterMarkup(item) {
+  const tint = POSTER_TINTS[item.categoryId] || '#f1f1f2';
+  const tags = (item.tags || []).slice(0, 3)
+    .map((t) => `<span class="poster-tag">#${escapeHtml(t)}</span>`)
+    .join('');
+  return `
+    <div class="discover-poster" style="--poster-bg:${tint}">
+      <span class="poster-domain">${escapeHtml(item.siteName || item.domain)}</span>
+      <div class="poster-title">${escapeHtml(item.title)}</div>
+      <div class="poster-tags">${tags}</div>
+    </div>
+  `;
 }
 
 function renderCards() {
@@ -215,63 +231,88 @@ function renderCards() {
   }
 
   empty.classList.add('is-hidden');
+
+  const starSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 2.7l2.9 5.88 6.5.94-4.7 4.58 1.11 6.47L12 17.52l-5.81 3.05 1.11-6.47-4.7-4.58 6.5-.94L12 2.7z"/></svg>`;
+  const extSvg = `<svg class="ext-link-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5h6.5V10M12.5 3.5L5.5 10.5"/></svg>`;
+
   grid.innerHTML = state.items.map((item) => {
     const isGitHub = item.type === 'github';
-    const accent = getCategoryAccent(item.categoryId);
-    const langColor = LANG_COLORS[item.github?.language] || '#2F6F5B';
+    const badgeText = isGitHub ? (item.github?.language || 'GitHub') : (item.siteName || '文章');
+    const avatarSrc = item.github?.avatarUrl || item.favicon || '';
+    const avatarInitial = escapeHtml((item.title || 'M').slice(0, 1).toUpperCase());
+    const summaryText = item.description || item.notes || '';
 
-    const sourceIcon = isGitHub
-      ? `<svg class="source-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>`
-      : `<svg class="source-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 2.5h10v11H3z"/><path d="M5.5 6h5M5.5 9h5M5.5 11.5h3"/></svg>`;
+    const coverHtml = item.image
+      ? `<img class="discover-image" src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" loading="lazy" data-fallback-poster="${item.id}">`
+      : renderPosterMarkup(item);
 
-    const githubMetaHtml = isGitHub
-      ? `
-        <div class="repo-meta-row">
-          ${item.github?.language ? `<span class="repo-stat"><span class="lang-dot" style="background:${langColor}"></span>${escapeHtml(item.github.language)}</span>` : ''}
-          ${item.github?.stars ? `<span class="repo-stat">★ ${formatNumber(item.github.stars)}</span>` : ''}
-        </div>
-      `
-      : '';
-
-    const noteHtml = item.notes
-      ? `<div class="card-note-preview">${escapeHtml(item.notes)}</div>`
-      : '';
-
-    const tagsHtml = (item.tags || [])
-      .slice(0, 3)
-      .map((t) => `<button type="button" class="tag-pill" data-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`)
-      .join('');
+    const footerRight = isGitHub && item.github?.stars
+      ? `<span class="discover-stars">${starSvg}<span>${formatNumber(item.github.stars)}</span></span>`
+      : `<span class="discover-stars"><span>${escapeHtml(item.domain || '')}</span></span>`;
 
     return `
-      <article class="blog-card" data-item-id="${item.id}" tabindex="0">
-        <div class="card-top">
-          <div class="card-source">
-            ${sourceIcon}
-            <span class="source-name">${escapeHtml(item.siteName || item.domain)}</span>
-          </div>
-          <div class="card-badges">
-            ${item.pinned ? '<span class="mini-badge is-pin">置顶</span>' : ''}
-            <span>${formatRelativeTime(item.createdAt)}</span>
-          </div>
+      <article class="discover-card" data-item-id="${item.id}">
+        <div class="discover-media" data-lightbox="${item.id}">
+          ${coverHtml}
+          <span class="media-badge">${escapeHtml(badgeText)}</span>
         </div>
 
-        <h3 class="card-title${isGitHub ? ' is-repo' : ''}">${escapeHtml(item.title)}</h3>
-        <p class="card-desc">${escapeHtml(item.description)}</p>
-        ${githubMetaHtml}
-        ${noteHtml}
+        <div class="discover-body">
+          <div class="discover-title-row">
+            ${avatarSrc
+              ? `<img class="owner-avatar" src="${escapeHtml(avatarSrc)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+              : `<span class="owner-avatar-fallback">${avatarInitial}</span>`}
+            <a class="discover-title-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>
+            ${extSvg}
+          </div>
 
-        <div class="card-footer">
-          <span class="cat-label">
-            <span class="cat-dot" style="background:${accent}"></span>
-            ${escapeHtml(item.category)}
-          </span>
-          <div class="card-tags">${tagsHtml}</div>
+          <p class="discover-summary">${escapeHtml(summaryText)}</p>
+
+          <button type="button" class="discover-details-btn" data-open-detail="${item.id}">查看详情</button>
+
+          <div class="discover-meta">
+            <button type="button" class="discover-tag" data-filter-cat="${item.categoryId}">${escapeHtml(item.category)}</button>
+            ${footerRight}
+          </div>
         </div>
       </article>
     `;
   }).join('');
+
+  // 若外链封面加载失败，优雅切换为排版海报，不留破图
+  grid.querySelectorAll('img[data-fallback-poster]').forEach((img) => {
+    img.addEventListener('error', () => {
+      const id = img.dataset.fallbackPoster;
+      const item = state.items.find((i) => i.id === id);
+      if (!item || !img.parentElement) return;
+      img.outerHTML = renderPosterMarkup(item);
+    }, { once: true });
+  });
 }
 
+/* ==================== 封面灯箱 ==================== */
+function openLightbox(itemId) {
+  const item = state.items.find((i) => i.id === itemId);
+  if (!item) return;
+  if (!item.image) {
+    openDetailDrawer(itemId);
+    return;
+  }
+  state.lightboxItemId = itemId;
+  $('#lightbox-img').src = item.image;
+  $('#lightbox-img').alt = item.title;
+  $('#lightbox-title').textContent = item.title;
+  $('#lightbox-summary').textContent = item.notes || item.description || '';
+  $('#lightbox-open-link').href = item.url;
+  $('#cover-lightbox').classList.remove('is-hidden');
+}
+
+function closeLightbox() {
+  $('#cover-lightbox').classList.add('is-hidden');
+  state.lightboxItemId = null;
+}
+
+/* ==================== 渲染：知识库 ==================== */
 function renderKnowledgeBase() {
   if (!state.overview) return;
 
@@ -284,16 +325,13 @@ function renderKnowledgeBase() {
 
   $('#kb-categories-list').innerHTML = state.overview.categories.map((cat) => `
     <button type="button" class="kb-nav-item${state.kbSelection.mode === 'category' && state.kbSelection.id === cat.id ? ' is-active' : ''}" data-kb-mode="category" data-kb-id="${cat.id}">
-      <span class="kb-nav-title">
-        <span class="cat-dot" style="display:inline-block;margin-right:6px;background:${cat.accent}"></span>
-        ${escapeHtml(cat.name)}
-      </span>
+      <span class="kb-nav-title">${escapeHtml(cat.name)}</span>
       <span class="kb-nav-count">${cat.count}</span>
     </button>
   `).join('');
 
   $('#kb-tag-cloud').innerHTML = state.overview.topTags.slice(0, 12).map((entry) => `
-    <button type="button" class="tag-pill" data-kb-tag="${escapeHtml(entry.tag)}">#${escapeHtml(entry.tag)}</button>
+    <button type="button" class="discover-tag" data-kb-tag="${escapeHtml(entry.tag)}">#${escapeHtml(entry.tag)}</button>
   `).join('');
 
   const canvas = $('#kb-main-canvas');
@@ -308,21 +346,15 @@ function renderKnowledgeBase() {
           <h2 class="kb-doc-title">${escapeHtml(topic.title)}</h2>
           ${topic.summary ? `<p class="kb-doc-summary">${escapeHtml(topic.summary)}</p>` : ''}
         </div>
-        <div class="kb-header-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="edit-current-topic-btn">编辑</button>
-          <button type="button" class="btn btn-danger-ghost btn-sm" id="delete-current-topic-btn">删除</button>
+        <div class="kb-bar-actions">
+          <button type="button" class="pill-btn" id="edit-current-topic-btn">编辑</button>
+          <button type="button" class="danger-link" id="delete-current-topic-btn">删除</button>
         </div>
       </div>
 
       <div class="kb-prose">${renderSimpleMarkdown(topic.content)}</div>
 
-      ${linked.length ? `
-        <div class="kb-linked-section">
-          <div class="kb-compact-grid">
-            ${linked.map(renderCompactCard).join('')}
-          </div>
-        </div>
-      ` : ''}
+      ${linked.length ? `<div class="kb-compact-grid">${linked.map(renderCompactCard).join('')}</div>` : ''}
     `;
 
     $('#edit-current-topic-btn')?.addEventListener('click', () => openTopicModal(topic));
@@ -341,12 +373,9 @@ function renderKnowledgeBase() {
       canvas.innerHTML = `
         <div class="kb-doc-head">
           <h2 class="kb-doc-title">${escapeHtml(cat.name)}</h2>
-          <button type="button" class="btn btn-primary btn-sm" id="synthesize-cat-btn">转为专题</button>
+          <button type="button" class="cta-pill inline-cta" id="synthesize-cat-btn">转为专题</button>
         </div>
-
-        <div class="kb-compact-grid">
-          ${domainItems.map(renderCompactCard).join('')}
-        </div>
+        <div class="kb-compact-grid">${domainItems.map(renderCompactCard).join('')}</div>
       `;
 
       $('#synthesize-cat-btn')?.addEventListener('click', () => {
@@ -355,7 +384,7 @@ function renderKnowledgeBase() {
           .map((it) => `- **${it.title}**：${it.notes || it.description}`)
           .join('\n');
         openTopicModal({
-          title: `${cat.name}`,
+          title: cat.name,
           categoryId: cat.id,
           summary: '',
           content: autoDraft,
@@ -367,14 +396,14 @@ function renderKnowledgeBase() {
 }
 
 function renderCompactCard(item) {
-  const starBadge = item.type === 'github' && item.github?.stars
-    ? ` · ★ ${formatNumber(item.github.stars)}`
-    : '';
+  const thumb = item.image
+    ? `<img src="${escapeHtml(item.image)}" alt="" loading="lazy">`
+    : renderPosterMarkup(item);
   return `
-    <div class="compact-card" data-open-item="${item.id}" tabindex="0">
+    <div class="compact-card" data-open-detail="${item.id}" tabindex="0">
+      <div class="compact-thumb">${thumb}</div>
       <div class="compact-card-title">${escapeHtml(item.title)}</div>
-      <div class="compact-card-meta">${escapeHtml(item.siteName || item.domain)}${starBadge}</div>
-      <div class="compact-card-desc">${escapeHtml(item.notes || item.description)}</div>
+      <div class="compact-card-desc">${escapeHtml(item.description || item.notes)}</div>
     </div>
   `;
 }
@@ -400,18 +429,25 @@ function populateFormSelects() {
   $('#clip-topic').innerHTML = `<option value="">不关联专题</option>${topicOptions}`;
 }
 
+/* ==================== 详情抽屉 ==================== */
 async function openDetailDrawer(itemId) {
   try {
     const { item, related } = await api(`/api/items/${itemId}`);
     state.activeItem = item;
 
-    $('#drawer-meta-badges').innerHTML = `
-      <span class="mini-badge">${escapeHtml(item.category)}</span>
-    `;
+    $('#drawer-meta-badges').innerHTML = `<span class="discover-tag">${escapeHtml(item.category)}</span>`;
     $('#drawer-pin-btn').textContent = item.pinned ? '取消置顶' : '置顶';
     $('#drawer-open-link').href = item.url;
     $('#drawer-title').textContent = item.title;
     $('#drawer-desc').textContent = item.description;
+
+    const coverWrap = $('#drawer-cover-wrap');
+    if (item.image) {
+      $('#drawer-cover-img').src = item.image;
+      coverWrap.classList.remove('is-hidden');
+    } else {
+      coverWrap.classList.add('is-hidden');
+    }
 
     const ghBar = $('#drawer-github-bar');
     if (item.type === 'github' && item.github) {
@@ -436,6 +472,7 @@ async function openDetailDrawer(itemId) {
 
     $('#drawer-category-select').value = item.categoryId;
     $('#drawer-tags-input').value = (item.tags || []).join(', ');
+    $('#drawer-image-input').value = item.image || '';
     $('#drawer-notes-input').value = item.notes || '';
 
     $('#drawer-topic-links').innerHTML = state.topics.map((t) => {
@@ -450,8 +487,8 @@ async function openDetailDrawer(itemId) {
 
     $('#drawer-related-list').innerHTML = related.map((r) => `
       <button type="button" class="related-item" data-jump-item="${r.id}">
-        <span style="font-weight:600;font-size:0.88rem;">${escapeHtml(r.title)}</span>
-        <span style="color:var(--ink-muted);font-size:0.8rem;">${escapeHtml(r.category)} →</span>
+        <span style="font-weight:600;font-size:13px;">${escapeHtml(r.title)}</span>
+        <span style="color:var(--ink-60);font-size:12px;">${escapeHtml(r.category)} →</span>
       </button>
     `).join('');
 
@@ -488,7 +525,10 @@ async function openTopicModal(topic = null, isDraftNew = false) {
   $('#topic-modal').classList.remove('is-hidden');
 }
 
+/* ==================== 事件绑定 ==================== */
 function bindEvents() {
+  $('#theme-toggle-btn').addEventListener('click', toggleTheme);
+
   document.querySelectorAll('[data-view]').forEach((el) => {
     el.addEventListener('click', (e) => {
       e.preventDefault();
@@ -499,6 +539,7 @@ function bindEvents() {
   let searchTimer;
   $('#search-input').addEventListener('input', (e) => {
     state.filters.q = e.target.value;
+    if (state.view !== 'explore' && state.view !== 'pinned') switchView('explore');
     clearTimeout(searchTimer);
     searchTimer = setTimeout(reloadItemsOnly, 180);
   });
@@ -506,19 +547,19 @@ function bindEvents() {
   document.addEventListener('keydown', (e) => {
     if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
       e.preventDefault();
-      switchView('cards');
       $('#search-input').focus();
     }
     if (e.key === 'Escape') {
       $('#clip-modal').classList.add('is-hidden');
       $('#topic-modal').classList.add('is-hidden');
+      closeLightbox();
       closeDetailDrawer();
     }
   });
 
-  document.querySelectorAll('.seg-btn').forEach((btn) => {
+  document.querySelectorAll('.mini-seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('is-active'));
+      document.querySelectorAll('.mini-seg-btn').forEach((b) => b.classList.remove('is-active'));
       btn.classList.add('is-active');
       state.filters.type = btn.dataset.type;
       reloadItemsOnly();
@@ -531,9 +572,9 @@ function bindEvents() {
   });
 
   $('#category-strip').addEventListener('click', (e) => {
-    const chip = e.target.closest('[data-cat]');
-    if (!chip) return;
-    state.filters.categoryId = chip.dataset.cat;
+    const pill = e.target.closest('[data-cat]');
+    if (!pill) return;
+    state.filters.categoryId = pill.dataset.cat;
     renderCategoryStrip();
     reloadItemsOnly();
   });
@@ -543,18 +584,38 @@ function bindEvents() {
     reloadItemsOnly();
   });
 
+  // 卡片墙点击：封面进灯箱，查看详情进抽屉，分类胶囊直接筛选
   $('#cards-grid').addEventListener('click', (e) => {
-    const tagBtn = e.target.closest('[data-tag]');
-    if (tagBtn) {
-      e.stopPropagation();
-      state.filters.tag = tagBtn.dataset.tag;
-      reloadItemsOnly();
+    const media = e.target.closest('[data-lightbox]');
+    if (media) {
+      openLightbox(media.dataset.lightbox);
       return;
     }
-    const card = e.target.closest('[data-item-id]');
-    if (card) openDetailDrawer(card.dataset.itemId);
+    const detailBtn = e.target.closest('[data-open-detail]');
+    if (detailBtn) {
+      openDetailDrawer(detailBtn.dataset.openDetail);
+      return;
+    }
+    const catBtn = e.target.closest('[data-filter-cat]');
+    if (catBtn) {
+      state.filters.categoryId = catBtn.dataset.filterCat;
+      renderCategoryStrip();
+      reloadItemsOnly();
+    }
   });
 
+  // 灯箱事件
+  $('#lightbox-close-btn').addEventListener('click', closeLightbox);
+  $('#cover-lightbox').addEventListener('click', (e) => {
+    if (e.target === $('#cover-lightbox')) closeLightbox();
+  });
+  $('#lightbox-detail-btn').addEventListener('click', () => {
+    const id = state.lightboxItemId;
+    closeLightbox();
+    if (id) openDetailDrawer(id);
+  });
+
+  // 收录弹窗
   const openClipModal = () => {
     $('#clip-form').reset();
     $('#clip-modal').classList.remove('is-hidden');
@@ -576,6 +637,7 @@ function bindEvents() {
         body: JSON.stringify({
           url: $('#clip-url').value.trim(),
           title: $('#clip-title').value.trim(),
+          image: $('#clip-image').value.trim(),
           categoryId: $('#clip-category').value,
           topicId: $('#clip-topic').value || null,
           tags: tagsRaw ? tagsRaw.split(/[,，]/).map((s) => s.trim()).filter(Boolean) : [],
@@ -593,6 +655,7 @@ function bindEvents() {
     }
   });
 
+  // 详情抽屉
   $('#close-drawer-btn').addEventListener('click', closeDetailDrawer);
   $('#detail-drawer').addEventListener('click', (e) => {
     if (e.target === $('#detail-drawer')) closeDetailDrawer();
@@ -616,6 +679,7 @@ function bindEvents() {
       method: 'PATCH',
       body: JSON.stringify({
         categoryId: $('#drawer-category-select').value,
+        image: $('#drawer-image-input').value.trim(),
         tags,
         notes: $('#drawer-notes-input').value
       })
@@ -656,6 +720,7 @@ function bindEvents() {
     if (btn) openDetailDrawer(btn.dataset.jumpItem);
   });
 
+  // 知识库
   $('#view-kb').addEventListener('click', (e) => {
     const navBtn = e.target.closest('[data-kb-mode]');
     if (navBtn) {
@@ -663,15 +728,14 @@ function bindEvents() {
       renderKnowledgeBase();
       return;
     }
-    const openItem = e.target.closest('[data-open-item]');
-    if (openItem) { openDetailDrawer(openItem.dataset.openItem); return; }
+    const openItem = e.target.closest('[data-open-detail]');
+    if (openItem) { openDetailDrawer(openItem.dataset.openDetail); return; }
     const tagBtn = e.target.closest('[data-kb-tag]');
     if (tagBtn) {
       state.filters.tag = tagBtn.dataset.kbTag;
       state.filters.categoryId = 'all';
-      switchView('cards');
+      switchView('explore');
       renderCategoryStrip();
-      reloadItemsOnly();
     }
   });
 
@@ -710,6 +774,7 @@ function bindEvents() {
     await loadAll();
   });
 
+  // 插件页模拟器
   const updateSimPrediction = async () => {
     const url = $('#sim-url').value.trim();
     const title = $('#sim-title').value.trim();
@@ -720,10 +785,7 @@ function bindEvents() {
     }
     const res = await api('/api/classify-preview', {
       method: 'POST',
-      body: JSON.stringify({
-        url, title, notes,
-        type: url.includes('github.com/') ? 'github' : 'article'
-      })
+      body: JSON.stringify({ url, title, notes, type: url.includes('github.com/') ? 'github' : 'article' })
     });
     $('#sim-predict-value').textContent = `${res.category} · ${res.tags.slice(0, 3).map((t) => `#${t}`).join(' ')}`;
   };
@@ -791,6 +853,7 @@ function bindEvents() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  initTheme();
   bindEvents();
   loadAll().catch((err) => showToast(err.message, true));
 });

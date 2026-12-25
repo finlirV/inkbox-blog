@@ -43,17 +43,20 @@ function scrapeActivePage() {
   const url = window.location.href;
   const hostname = window.location.hostname.replace(/^www\./, '');
   const getMeta = (sel) => document.querySelector(sel)?.getAttribute('content')?.trim() || '';
+  const abs = (u) => { try { return u ? new URL(u, url).href : ''; } catch { return ''; } };
 
-  const title =
-    getMeta('meta[property="og:title"]') ||
-    document.title ||
-    url;
-  const description =
-    getMeta('meta[property="og:description"]') ||
-    getMeta('meta[name="description"]') ||
-    '';
+  const title = getMeta('meta[property="og:title"]') || document.title || url;
+  const description = getMeta('meta[property="og:description"]') || getMeta('meta[name="description"]') || '';
   const siteName = getMeta('meta[property="og:site_name"]') || hostname;
   const selection = (window.getSelection?.()?.toString() || '').trim().slice(0, 600);
+  let image = abs(getMeta('meta[property="og:image"]') || getMeta('meta[name="twitter:image"]'));
+  const favicon = abs(document.querySelector('link[rel*="icon"]')?.getAttribute('href') || '');
+
+  if (!image) {
+    const candidate = Array.from(document.querySelectorAll('article img, main img, .markdown-body img'))
+      .find((img) => img.naturalWidth >= 360 && img.naturalHeight >= 180 && !/shields\.io|badge|avatar/i.test(img.src));
+    if (candidate) image = abs(candidate.src);
+  }
 
   let type = 'article';
   let github = null;
@@ -74,8 +77,10 @@ function scrapeActivePage() {
         document.querySelector('[itemprop="programmingLanguage"]')?.textContent?.trim() ||
         document.querySelector('.BorderGrid-cell .color-fg-default.text-bold')?.textContent?.trim() ||
         '';
-      const repoDesc =
-        document.querySelector('p.f4.my-3')?.textContent?.trim() || description;
+      const repoDesc = document.querySelector('p.f4.my-3')?.textContent?.trim() || description;
+      const readmeHero = Array.from(document.querySelectorAll('article.markdown-body img'))
+        .find((img) => img.naturalWidth >= 420 && img.naturalHeight >= 200 && !/shields\.io|badge|star-history|komarev/i.test(img.src));
+      const repoCover = readmeHero ? abs(readmeHero.src) : (image || `https://opengraph.githubassets.com/1/${parts[0]}/${parts[1]}`);
 
       github = {
         owner: parts[0],
@@ -83,13 +88,16 @@ function scrapeActivePage() {
         fullName: `${parts[0]}/${parts[1]}`,
         stars,
         language,
-        topics
+        topics,
+        avatarUrl: `https://github.com/${parts[0]}.png?size=64`
       };
       return {
         url: `https://github.com/${parts[0]}/${parts[1]}`,
         title: `${parts[0]}/${parts[1]}`,
         description: repoDesc,
         selection,
+        image: repoCover,
+        favicon: github.avatarUrl,
         siteName: 'GitHub',
         type,
         github
@@ -97,7 +105,7 @@ function scrapeActivePage() {
     }
   }
 
-  return { url, title, description, selection, siteName, type, github };
+  return { url, title, description, selection, image, favicon, siteName, type, github };
 }
 
 async function inspectCurrentTab() {

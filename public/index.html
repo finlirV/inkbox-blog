@@ -4,169 +4,226 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>墨匣 · InkBox</title>
-  <meta name="description" content="个人卡片博客与知识库">
+  <meta name="description" content="个人视觉卡片博客与知识库">
   <link rel="icon" type="image/png" href="/favicon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a href="#cards" class="brand" id="brand-link" data-view="cards">
-        <img src="/logo.png" alt="墨匣" class="brand-logo">
-        <h1 class="brand-name" id="blog-title-nav">墨匣</h1>
-      </a>
+  <div class="feed-shell">
+    <!-- 左侧固定导航栏 -->
+    <aside class="feed-sidebar" aria-label="主导航">
+      <div class="sidebar-top">
+        <a href="#explore" class="feed-logo" id="brand-link" data-view="explore">
+          <img src="/logo.png" alt="墨匣" class="feed-logo-img">
+          <h1 class="feed-logo-text" id="blog-title-nav">墨匣</h1>
+        </a>
 
-      <nav class="main-nav" aria-label="主导航">
-        <button class="nav-tab is-active" id="nav-cards" data-view="cards" type="button">卡片</button>
-        <button class="nav-tab" id="nav-kb" data-view="kb" type="button">知识库</button>
-        <button class="nav-tab" id="nav-extension" data-view="extension" type="button">插件</button>
-      </nav>
-
-      <div class="topbar-actions">
-        <button class="btn btn-primary" id="open-clip-modal-btn" type="button">+ 收录</button>
-      </div>
-    </div>
-  </header>
-
-  <main class="page-shell">
-    <!-- 视图一：卡片墙 -->
-    <section class="view-section is-active" id="view-cards" aria-label="卡片墙">
-      <div class="toolbar">
-        <div class="search-box">
+        <div class="feed-search">
           <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.6"/>
-            <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M13.6 13.6L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
           </svg>
-          <input type="search" id="search-input" placeholder="搜索…" autocomplete="off" aria-label="搜索收藏">
+          <input type="search" id="search-input" placeholder="搜索" autocomplete="off" aria-label="搜索收藏">
         </div>
 
-        <div class="toolbar-controls">
-          <div class="segmented" role="group" aria-label="类型">
-            <button type="button" class="seg-btn is-active" id="filter-type-all" data-type="all">全部</button>
-            <button type="button" class="seg-btn" id="filter-type-github" data-type="github">GitHub</button>
-            <button type="button" class="seg-btn" id="filter-type-article" data-type="article">文章</button>
-          </div>
+        <nav class="feed-nav">
+          <button type="button" class="nav-pill is-active" id="nav-explore" data-view="explore" aria-current="page">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/><polygon points="10 10 16 8 14 14 8 16 10 10" fill="currentColor" stroke="none"/>
+            </svg>
+            <span class="nav-label">发现</span>
+          </button>
 
-          <select id="sort-select" class="select-control" aria-label="排序">
-            <option value="pinned">置顶优先</option>
+          <button type="button" class="nav-pill" id="nav-pinned" data-view="pinned">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 7.1-1.01L12 2z"/>
+            </svg>
+            <span class="nav-label">置顶精选</span>
+          </button>
+
+          <button type="button" class="nav-pill" id="nav-kb" data-view="kb">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path d="M4 5.5A2.5 2.5 0 016.5 3H20v18H6.5A2.5 2.5 0 014 18.5v-13z"/><path d="M4 18.5A2.5 2.5 0 016.5 16H20"/>
+            </svg>
+            <span class="nav-label">知识库</span>
+          </button>
+
+          <button type="button" class="nav-pill" id="nav-extension" data-view="extension">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l2-2a4 4 0 01-5.4 5.4l-6.4 6.4a2 2 0 01-2.8-2.8l6.4-6.4a4 4 0 015.4-5.4l-2.2 1.8z"/>
+            </svg>
+            <span class="nav-label">插件</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-bottom">
+        <button type="button" class="nav-pill util-pill" id="theme-toggle-btn">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+          </svg>
+          <span class="nav-label" id="theme-toggle-label">深色模式</span>
+        </button>
+
+        <button type="button" class="cta-pill" id="open-clip-modal-btn">
+          <span aria-hidden="true">+</span>
+          <span class="cta-label">一键收录</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 右侧主内容区 -->
+    <div class="feed-main">
+      <!-- 顶部 64px 分类胶囊条（卡片视图显示） -->
+      <header class="feed-categories-wrap" id="categories-topbar">
+        <div class="feed-categories" id="category-strip" role="tablist" aria-label="自动分类"></div>
+        <div class="topbar-right-filters">
+          <div class="mini-seg" role="group" aria-label="来源">
+            <button type="button" class="mini-seg-btn is-active" data-type="all">全部</button>
+            <button type="button" class="mini-seg-btn" data-type="github">GitHub</button>
+            <button type="button" class="mini-seg-btn" data-type="article">文章</button>
+          </div>
+          <select id="sort-select" class="mini-select" aria-label="排序">
+            <option value="pinned">默认</option>
             <option value="newest">最新</option>
             <option value="stars">Star</option>
           </select>
         </div>
-      </div>
+      </header>
 
-      <div class="category-strip" id="category-strip" role="tablist" aria-label="分类"></div>
-
-      <div class="active-filter-bar is-hidden" id="active-filter-bar">
-        <span id="active-filter-label"></span>
-        <button type="button" class="link-btn" id="clear-tag-filter-btn">清除</button>
-      </div>
-
-      <div class="cards-grid" id="cards-grid" aria-live="polite"></div>
-
-      <div class="empty-state is-hidden" id="cards-empty">
-        <p class="empty-title">暂无内容</p>
-        <button type="button" class="btn btn-secondary" id="empty-add-btn">+ 收录</button>
-      </div>
-    </section>
-
-    <!-- 视图二：知识库 -->
-    <section class="view-section" id="view-kb" aria-label="知识库">
-      <div class="kb-bar">
-        <div class="kb-bar-actions">
-          <button type="button" class="btn btn-ghost btn-sm" id="reclassify-btn">重新归类</button>
-          <a href="/api/export/markdown" class="btn btn-secondary btn-sm" id="export-md-link" download="inkbox-knowledge-base.md">导出 .md</a>
-          <button type="button" class="btn btn-primary btn-sm" id="new-topic-btn">+ 新建专题</button>
-        </div>
-      </div>
-
-      <div class="kb-layout">
-        <aside class="kb-sidebar" aria-label="知识目录">
-          <div class="kb-sidebar-block">
-            <div class="kb-block-title">专题</div>
-            <div class="kb-nav-list" id="kb-topics-list"></div>
-          </div>
-
-          <div class="kb-sidebar-block">
-            <div class="kb-block-title">领域</div>
-            <div class="kb-nav-list" id="kb-categories-list"></div>
-          </div>
-
-          <div class="kb-sidebar-block">
-            <div class="kb-block-title">标签</div>
-            <div class="tag-cloud" id="kb-tag-cloud"></div>
-          </div>
-        </aside>
-
-        <div class="kb-main" id="kb-main-canvas"></div>
-      </div>
-    </section>
-
-    <!-- 视图三：浏览器插件 -->
-    <section class="view-section" id="view-extension" aria-label="浏览器插件">
-      <div class="ext-layout">
-        <div class="mock-popup">
-          <div class="mock-popup-bar">
-            <div class="mock-popup-brand">
-              <img src="/logo.png" alt="" style="width:22px;height:22px;border-radius:6px;object-fit:cover;">
-              <span>Clipper</span>
-            </div>
-            <span class="status-dot-label">●</span>
-          </div>
-
-          <form id="ext-sim-form" class="mock-popup-body">
-            <div class="quick-presets">
-              <button type="button" class="preset-chip" data-url="https://github.com/ollama/ollama" data-note="本地运行开源大模型。">ollama/ollama</button>
-              <button type="button" class="preset-chip" data-url="https://github.com/oven-sh/bun" data-note="极速 JS 运行时。">oven-sh/bun</button>
-              <button type="button" class="preset-chip" data-url="https://martinfowler.com/articles/patterns-of-distributed-systems/" data-title="Patterns of Distributed Systems" data-note="分布式架构核心模式。">分布式模式</button>
+      <main class="feed-scroll" id="feed-scroll">
+        <!-- 视图：卡片画廊（发现 / 置顶精选） -->
+        <section class="view-section is-active" id="view-explore" aria-label="项目与文章卡片画廊">
+          <div class="discover-wall">
+            <div class="active-tag-bar is-hidden" id="active-filter-bar">
+              <span id="active-filter-label"></span>
+              <button type="button" class="link-btn" id="clear-tag-filter-btn">清除</button>
             </div>
 
-            <input type="url" id="sim-url" class="text-input" placeholder="https://github.com/owner/repo" required aria-label="链接">
-            <input type="text" id="sim-title" class="text-input" placeholder="标题（自动解析）" aria-label="标题">
-            <textarea id="sim-note" class="textarea-input" rows="3" placeholder="批注…" aria-label="批注"></textarea>
+            <div class="discover-grid" id="cards-grid" aria-live="polite"></div>
 
-            <div class="preview-predict" id="sim-predict-box">
-              <span class="predict-value" id="sim-predict-value">自动分类</span>
+            <div class="empty-state is-hidden" id="cards-empty">
+              <p class="empty-title">暂无内容</p>
+              <button type="button" class="cta-pill inline-cta" id="empty-add-btn">+ 收录</button>
             </div>
+          </div>
+        </section>
 
-            <button type="submit" class="btn btn-primary btn-full" id="sim-submit-btn">收录到博客</button>
-          </form>
-        </div>
-
-        <div class="ext-setup-panel">
-          <div class="setup-card">
-            <div class="cred-row">
-              <label class="field-label" for="api-endpoint-input">Endpoint</label>
-              <div class="copy-group">
-                <input type="text" id="api-endpoint-input" class="text-input mono-input" readonly>
-                <button type="button" class="btn btn-secondary btn-sm" id="copy-endpoint-btn">复制</button>
+        <!-- 视图：知识库 -->
+        <section class="view-section" id="view-kb" aria-label="知识库">
+          <div class="inner-wall">
+            <div class="kb-bar">
+              <div class="kb-bar-actions">
+                <button type="button" class="pill-btn" id="reclassify-btn">重新归类</button>
+                <a href="/api/export/markdown" class="pill-btn" id="export-md-link" download="inkbox-knowledge-base.md">导出 .md</a>
+                <button type="button" class="cta-pill inline-cta" id="new-topic-btn">+ 新建专题</button>
               </div>
             </div>
 
-            <div class="cred-row" style="margin-bottom:0;">
-              <label class="field-label" for="clipper-token-input">Token</label>
-              <div class="copy-group">
-                <input type="text" id="clipper-token-input" class="text-input mono-input" readonly>
-                <button type="button" class="btn btn-secondary btn-sm" id="copy-token-btn">复制</button>
-                <button type="button" class="btn btn-ghost btn-sm" id="rotate-token-btn">重置</button>
+            <div class="kb-layout">
+              <div class="kb-sidebar">
+                <div class="kb-group">
+                  <div class="kb-group-title">专题</div>
+                  <div class="kb-nav-list" id="kb-topics-list"></div>
+                </div>
+                <div class="kb-group">
+                  <div class="kb-group-title">领域</div>
+                  <div class="kb-nav-list" id="kb-categories-list"></div>
+                </div>
+                <div class="kb-group">
+                  <div class="kb-group-title">标签</div>
+                  <div class="tag-cloud" id="kb-tag-cloud"></div>
+                </div>
+              </div>
+
+              <div class="kb-main" id="kb-main-canvas"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 视图：浏览器插件 -->
+        <section class="view-section" id="view-extension" aria-label="浏览器插件">
+          <div class="inner-wall">
+            <div class="ext-layout">
+              <div class="mock-popup">
+                <div class="mock-popup-bar">
+                  <div class="mock-popup-brand">
+                    <img src="/logo.png" alt="" class="mini-logo">
+                    <span>Clipper</span>
+                  </div>
+                  <span class="status-dot">●</span>
+                </div>
+
+                <form id="ext-sim-form" class="mock-popup-body">
+                  <div class="quick-presets">
+                    <button type="button" class="preset-chip" data-url="https://github.com/ollama/ollama" data-note="本地运行开源大模型。">ollama/ollama</button>
+                    <button type="button" class="preset-chip" data-url="https://github.com/oven-sh/bun" data-note="极速 JS 运行时。">oven-sh/bun</button>
+                    <button type="button" class="preset-chip" data-url="https://github.com/shadcn-ui/ui" data-note="现代 React 组件设计范本。">shadcn-ui/ui</button>
+                  </div>
+
+                  <input type="url" id="sim-url" class="text-input" placeholder="https://github.com/owner/repo" required aria-label="链接">
+                  <input type="text" id="sim-title" class="text-input" placeholder="标题（自动解析）" aria-label="标题">
+                  <textarea id="sim-note" class="textarea-input" rows="3" placeholder="批注…" aria-label="批注"></textarea>
+
+                  <div class="preview-predict">
+                    <span id="sim-predict-value">自动分类</span>
+                  </div>
+
+                  <button type="submit" class="cta-pill" id="sim-submit-btn">收录到博客</button>
+                </form>
+              </div>
+
+              <div class="ext-setup-panel">
+                <div class="setup-card">
+                  <div class="cred-row">
+                    <label class="field-label" for="api-endpoint-input">Endpoint</label>
+                    <div class="copy-group">
+                      <input type="text" id="api-endpoint-input" class="text-input mono-input" readonly>
+                      <button type="button" class="pill-btn" id="copy-endpoint-btn">复制</button>
+                    </div>
+                  </div>
+                  <div class="cred-row" style="margin-bottom:0;">
+                    <label class="field-label" for="clipper-token-input">Token</label>
+                    <div class="copy-group">
+                      <input type="text" id="clipper-token-input" class="text-input mono-input" readonly>
+                      <button type="button" class="pill-btn" id="copy-token-btn">复制</button>
+                      <button type="button" class="pill-btn" id="rotate-token-btn">重置</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="setup-card">
+                  <ol class="setup-steps">
+                    <li>打开 <code>chrome://extensions</code>，开启开发者模式</li>
+                    <li>加载已解压的扩展程序 → 选择 <code>extension/</code></li>
+                    <li>在插件设置填入上方 Endpoint 与 Token，按 <code>Alt+Shift+S</code> 或右键一键收录</li>
+                  </ol>
+                </div>
               </div>
             </div>
           </div>
+        </section>
+      </main>
+    </div>
+  </div>
 
-          <div class="setup-card">
-            <ol class="setup-steps">
-              <li>打开 <code>chrome://extensions</code>，开启开发者模式</li>
-              <li>加载已解压的扩展程序 → 选择 <code>extension/</code></li>
-              <li>在插件设置填入上方 Endpoint 与 Token，按 <code>Alt+Shift+S</code> 或右键收录</li>
-            </ol>
-          </div>
+  <!-- 封面大图灯箱预览 -->
+  <div class="lightbox-backdrop is-hidden" id="cover-lightbox" role="dialog" aria-modal="true" aria-label="封面预览">
+    <button type="button" class="lightbox-close" id="lightbox-close-btn" aria-label="关闭预览">×</button>
+    <div class="lightbox-stage">
+      <img id="lightbox-img" src="" alt="" class="lightbox-img">
+      <div class="lightbox-bar">
+        <div class="lightbox-info">
+          <div class="lightbox-title" id="lightbox-title"></div>
+          <div class="lightbox-summary" id="lightbox-summary"></div>
+        </div>
+        <div class="lightbox-actions">
+          <button type="button" class="pill-btn lightbox-pill" id="lightbox-detail-btn">查看详情</button>
+          <a id="lightbox-open-link" href="#" target="_blank" rel="noopener noreferrer" class="cta-pill inline-cta">打开原网页 ↗</a>
         </div>
       </div>
-    </section>
-  </main>
+    </div>
+  </div>
 
   <!-- 弹窗：收录 -->
   <div class="modal-backdrop is-hidden" id="clip-modal" role="dialog" aria-modal="true" aria-labelledby="clip-modal-title">
@@ -179,35 +236,33 @@
         <div class="form-field">
           <input type="url" id="clip-url" class="text-input" placeholder="粘贴 GitHub 或文章链接" required aria-label="链接">
         </div>
-
         <div class="form-row-2">
           <div class="form-field">
-            <select id="clip-category" class="select-control select-full" aria-label="分类">
+            <select id="clip-category" class="select-control" aria-label="分类">
               <option value="auto">自动分类</option>
             </select>
           </div>
           <div class="form-field">
-            <select id="clip-topic" class="select-control select-full" aria-label="专题">
+            <select id="clip-topic" class="select-control" aria-label="专题">
               <option value="">不关联专题</option>
             </select>
           </div>
         </div>
-
         <div class="form-field">
           <input type="text" id="clip-title" class="text-input" placeholder="标题（留空自动抓取）" aria-label="标题">
         </div>
-
+        <div class="form-field">
+          <input type="url" id="clip-image" class="text-input" placeholder="封面图链接（留空自动抓取）" aria-label="封面图">
+        </div>
         <div class="form-field">
           <input type="text" id="clip-tags" class="text-input" placeholder="标签，逗号分隔" aria-label="标签">
         </div>
-
         <div class="form-field">
           <textarea id="clip-notes" class="textarea-input" rows="3" placeholder="批注…" aria-label="批注"></textarea>
         </div>
-
         <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" id="cancel-clip-btn">取消</button>
-          <button type="submit" class="btn btn-primary" id="submit-clip-btn">保存</button>
+          <button type="button" class="pill-btn" id="cancel-clip-btn">取消</button>
+          <button type="submit" class="cta-pill inline-cta" id="submit-clip-btn">保存</button>
         </div>
       </form>
     </div>
@@ -219,13 +274,16 @@
       <div class="drawer-head">
         <div class="drawer-head-meta" id="drawer-meta-badges"></div>
         <div class="drawer-head-actions">
-          <button type="button" class="btn btn-ghost btn-sm" id="drawer-pin-btn">置顶</button>
-          <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" id="drawer-open-link">原文 ↗</a>
+          <button type="button" class="pill-btn" id="drawer-pin-btn">置顶</button>
+          <a href="#" target="_blank" rel="noopener noreferrer" class="pill-btn" id="drawer-open-link">原文 ↗</a>
           <button type="button" class="icon-close-btn" id="close-drawer-btn" aria-label="关闭">×</button>
         </div>
       </div>
 
       <div class="drawer-body">
+        <div class="drawer-cover-wrap is-hidden" id="drawer-cover-wrap">
+          <img id="drawer-cover-img" src="" alt="" class="drawer-cover-img">
+        </div>
         <h2 class="drawer-title" id="drawer-title"></h2>
         <p class="drawer-desc" id="drawer-desc"></p>
         <div class="drawer-github-bar is-hidden" id="drawer-github-bar"></div>
@@ -234,30 +292,31 @@
         <div class="drawer-section">
           <div class="form-row-2">
             <div class="form-field">
-              <select id="drawer-category-select" class="select-control select-full" aria-label="分类"></select>
+              <select id="drawer-category-select" class="select-control" aria-label="分类"></select>
             </div>
             <div class="form-field">
               <input type="text" id="drawer-tags-input" class="text-input" placeholder="标签" aria-label="标签">
             </div>
           </div>
-
           <div class="form-field">
-            <textarea id="drawer-notes-input" class="textarea-input" rows="5" placeholder="笔记…" aria-label="笔记"></textarea>
+            <input type="url" id="drawer-image-input" class="text-input" placeholder="封面图 URL（留空使用默认封面）" aria-label="封面图链接">
           </div>
-
+          <div class="form-field">
+            <textarea id="drawer-notes-input" class="textarea-input" rows="4" placeholder="笔记…" aria-label="笔记"></textarea>
+          </div>
           <div class="drawer-save-row">
-            <button type="button" class="btn btn-danger-ghost btn-sm" id="drawer-delete-btn">删除</button>
-            <button type="button" class="btn btn-primary btn-sm" id="drawer-save-btn">保存</button>
+            <button type="button" class="danger-link" id="drawer-delete-btn">删除</button>
+            <button type="button" class="cta-pill inline-cta" id="drawer-save-btn">保存</button>
           </div>
         </div>
 
         <div class="drawer-section">
-          <div class="kb-block-title">专题</div>
+          <div class="kb-group-title">专题</div>
           <div class="topic-check-list" id="drawer-topic-links"></div>
         </div>
 
         <div class="drawer-section">
-          <div class="kb-block-title">相关</div>
+          <div class="kb-group-title">相关</div>
           <div class="related-list" id="drawer-related-list"></div>
         </div>
       </div>
@@ -278,25 +337,21 @@
             <input type="text" id="topic-title-input" class="text-input" placeholder="专题标题" required aria-label="专题标题">
           </div>
           <div class="form-field">
-            <select id="topic-category-select" class="select-control select-full" aria-label="领域"></select>
+            <select id="topic-category-select" class="select-control" aria-label="领域"></select>
           </div>
         </div>
-
         <div class="form-field">
           <input type="text" id="topic-summary-input" class="text-input" placeholder="摘要" aria-label="摘要">
         </div>
-
         <div class="form-field">
           <textarea id="topic-content-input" class="textarea-input mono-textarea" rows="8" placeholder="Markdown 笔记…" aria-label="正文"></textarea>
         </div>
-
         <div class="form-field">
           <div class="card-picker-list" id="topic-card-picker"></div>
         </div>
-
         <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" id="cancel-topic-btn">取消</button>
-          <button type="submit" class="btn btn-primary" id="save-topic-btn">保存</button>
+          <button type="button" class="pill-btn" id="cancel-topic-btn">取消</button>
+          <button type="submit" class="cta-pill inline-cta" id="save-topic-btn">保存</button>
         </div>
       </form>
     </div>
