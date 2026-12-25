@@ -139,6 +139,37 @@ app.post('/api/items/bulk', async (req, res) => {
   }
 });
 
+// 一键刷新已有卡片的封面主图与中文简介
+app.post('/api/items/refresh', async (req, res) => {
+  try {
+    const items = await store.listItems();
+    let refreshed = 0;
+    for (const item of items) {
+      try {
+        const enriched = await enrichClipPayload({
+          url: item.url,
+          title: item.title,
+          description: item.originalDescription || item.description,
+          notes: item.notes,
+          selection: item.selection,
+          siteName: item.siteName,
+          type: item.type
+        });
+        await store.updateItem(item.id, {
+          description: enriched.description,
+          image: enriched.image || item.image || ''
+        });
+        refreshed += 1;
+      } catch {
+        // 单条拉取失败不影响其他卡片
+      }
+    }
+    res.json({ total: items.length, refreshed });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/items/:id', async (req, res) => {
   try {
     const [item, allItems] = await Promise.all([

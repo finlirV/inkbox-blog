@@ -330,6 +330,7 @@ function switchAdminTab(tab) {
   $('#admin-panel-items').classList.toggle('is-hidden', !isItems);
   $('#admin-panel-categories').classList.toggle('is-hidden', isItems);
   $('#admin-add-item-btn').classList.toggle('is-hidden', !isItems);
+  $('#admin-refresh-meta-btn').classList.toggle('is-hidden', !isItems);
   $('#admin-add-cat-btn').classList.toggle('is-hidden', isItems);
   $('#admin-reclassify-btn').classList.toggle('is-hidden', isItems);
 }
@@ -972,6 +973,22 @@ function bindEvents() {
   });
 
   // 类别管理事件
+  $('#admin-refresh-meta-btn').addEventListener('click', async () => {
+    const btn = $('#admin-refresh-meta-btn');
+    btn.disabled = true;
+    btn.textContent = '刷新中…';
+    try {
+      const res = await api('/api/items/refresh', { method: 'POST' });
+      showToast(`已刷新 ${res.refreshed} 条项目的封面与中文简介`);
+      await loadAll();
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '刷新封面与中文';
+    }
+  });
+
   $('#admin-add-cat-btn').addEventListener('click', () => openCategoryModal());
   $('#admin-reclassify-btn').addEventListener('click', async () => {
     const res = await api('/api/items/reclassify', { method: 'POST' });

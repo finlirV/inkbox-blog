@@ -78,9 +78,21 @@ function scrapeActivePage() {
         document.querySelector('.BorderGrid-cell .color-fg-default.text-bold')?.textContent?.trim() ||
         '';
       const repoDesc = document.querySelector('p.f4.my-3')?.textContent?.trim() || description;
-      const readmeHero = Array.from(document.querySelectorAll('article.markdown-body img'))
-        .find((img) => img.naturalWidth >= 420 && img.naturalHeight >= 200 && !/shields\.io|badge|star-history|komarev/i.test(img.src));
-      const repoCover = readmeHero ? abs(readmeHero.src) : (image || `https://opengraph.githubassets.com/1/${parts[0]}/${parts[1]}`);
+
+      const isBadImg = (src = '') =>
+        /opengraph\.githubassets\.com|avatars\.githubusercontent\.com|shields\.io|badgen\.net|badge|star-history|starchart|komarev|contrib\.rocks|opencollective|buymeacoffee|producthunt|trendshift/i.test(src) ||
+        (/\.svg(\?|$)/i.test(src) && !/(banner|hero|preview|cover|demo|wall|showcase)/i.test(src));
+
+      const readmeImgs = Array.from(document.querySelectorAll('article.markdown-body img, .markdown-body img'))
+        .map((img) => ({
+          src: abs(img.getAttribute('data-canonical-src') || img.currentSrc || img.src || ''),
+          w: img.naturalWidth || Number(img.getAttribute('width') || 0),
+          h: img.naturalHeight || Number(img.getAttribute('height') || 0)
+        }))
+        .filter((it) => it.src && !isBadImg(it.src) && (it.w === 0 || it.w >= 260) && (it.h === 0 || it.h >= 120));
+
+      const customOg = image && !isBadImg(image) ? image : '';
+      const repoCover = readmeImgs[0]?.src || customOg || '';
 
       github = {
         owner: parts[0],
