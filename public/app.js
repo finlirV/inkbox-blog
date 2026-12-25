@@ -1,9 +1,10 @@
 const state = {
-  view: 'explore', // 'explore' | 'pinned' | 'kb' | 'extension'
+  view: 'explore', // 'explore' | 'pinned' | 'kb' | 'extension' | 'admin'
   settings: null,
   overview: null,
   categories: [],
   items: [],
+  adminItems: [],
   topics: [],
   filters: {
     categoryId: 'all',
@@ -12,22 +13,19 @@ const state = {
     q: '',
     sort: 'pinned'
   },
+  admin: {
+    tab: 'items', // 'items' | 'categories'
+    q: '',
+    categoryId: 'all',
+    type: 'all',
+    selectedIds: new Set()
+  },
   kbSelection: {
     mode: 'topic',
     id: null
   },
   activeItem: null,
   lightboxItemId: null
-};
-
-const POSTER_TINTS = {
-  'ai-llm': '#f6efe9',
-  'frontend-design': '#edf3f8',
-  'backend-arch': '#ecf4f0',
-  'cloud-devops': '#efeff7',
-  'tools-productivity': '#f7f3e8',
-  'cs-fundamentals': '#f4efea',
-  'reading-thinking': '#f6eef2'
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -100,10 +98,13 @@ async function api(url, options = {}) {
   return data;
 }
 
+function getCategoryAccent(categoryId) {
+  return state.categories.find((c) => c.id === categoryId)?.accent || '#161823';
+}
+
 /* ==================== 主题切换 ==================== */
 function initTheme() {
-  const saved = localStorage.getItem('inkbox_theme');
-  const isDark = saved === 'dark';
+  const isDark = localStorage.getItem('inkbox_theme') === 'dark';
   document.documentElement.classList.toggle('dark', isDark);
   $('#theme-toggle-label').textContent = isDark ? '浅色模式' : '深色模式';
 }
@@ -127,10 +128,20 @@ function buildItemsQueryUrl() {
   return `/api/items?${params.toString()}`;
 }
 
+function buildAdminItemsQueryUrl() {
+  const params = new URLSearchParams();
+  if (state.admin.categoryId !== 'all') params.set('categoryId', state.admin.categoryId);
+  if (state.admin.type !== 'all') params.set('type', state.admin.type);
+  if (state.admin.q.trim()) params.set('q', state.admin.q.trim());
+  params.set('sort', 'newest');
+  return `/api/items?${params.toString()}`;
+}
+
 async function loadAll() {
-  const [meta, itemsRes, topicsRes] = await Promise.all([
+  const [meta, itemsRes, adminItemsRes, topicsRes] = await Promise.all([
     api('/api/meta'),
     api(buildItemsQueryUrl()),
+    api(buildAdminItemsQueryUrl()),
     api('/api/topics')
   ]);
 
@@ -138,12 +149,27 @@ async function loadAll() {
   state.overview = meta.overview;
   state.categories = meta.categories;
   state.items = itemsRes.items;
+  state.adminItems = adminItemsRes.items;
   state.topics = topicsRes.topics;
+
+  // 若当前筛选的类别刚被删掉，自动回退到全部
+  if (state.filters.categoryId !== 'all' && !state.categories.some((c) => c.id === state.filters.categoryId)) {
+    state.filters.categoryId = 'all';
+  }
+  if (state.admin.categoryId !== 'all' && !state.categories.some((c) => c.id === state.admin.categoryId)) {
+    state.admin.categoryId = 'all';
+  }
 
   if (!state.kbSelection.id) {
     if (state.topics.length) state.kbSelection = { mode: 'topic', id: state.topics[0].id };
     else if (state.categories.length) state.kbSelection = { mode: 'category', id: state.categories[0].id };
   }
+
+  // 清理已不存在的批量勾选 ID
+  const validIds = new Set(state.adminItems.map((i) => i.id));
+  state.admin.selectedIds.forEach((id) => {
+    if (!validIds.has(id)) state.admin.selectedIds.delete(id);
+  });
 
   $('#blog-title-nav').textContent = state.settings.blogTitle || '墨匣';
   renderCategoryStrip();
@@ -151,12 +177,19 @@ async function loadAll() {
   renderKnowledgeBase();
   renderExtensionConfig();
   populateFormSelects();
+  renderAdmin();
 }
 
 async function reloadItemsOnly() {
   const res = await api(buildItemsQueryUrl());
   state.items = res.items;
   renderCards();
+}
+
+async function reloadAdminItemsOnly() {
+  const res = await api(buildAdminItemsQueryUrl());
+  state.adminItems = res.items;
+  renderAdminItemsTable();
 }
 
 /* ==================== 视图切换 ==================== */
@@ -175,20 +208,20 @@ function switchView(viewName) {
   $('#view-explore').classList.toggle('is-active', isFeed);
   $('#view-kb').classList.toggle('is-active', viewName === 'kb');
   $('#view-extension').classList.toggle('is-active', viewName === 'extension');
+  $('#view-admin').classList.toggle('is-active', viewName === 'admin');
 
-  if (isFeed) {
-    reloadItemsOnly();
-  }
+  if (isFeed) reloadItemsOnly();
+  if (viewName === 'admin') renderAdmin();
   $('#feed-scroll').scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-/* ==================== 渲染：分类胶囊条 ==================== */
+/* ==================== 渲染：顶部胶囊分类条 ==================== */
 function renderCategoryStrip() {
-  if (!state.overview) return;
+  if (!state.categories) return;
   const allBtn = `
     <button type="button" class="cat-pill${state.filters.categoryId === 'all' ? ' is-active' : ''}" data-cat="all" aria-pressed="${state.filters.categoryId === 'all'}">全部</button>
   `;
-  const pills = state.overview.categories
+  const pills = state.categories
     .map((cat) => `
       <button type="button" class="cat-pill${state.filters.categoryId === cat.id ? ' is-active' : ''}" data-cat="${cat.id}" aria-pressed="${state.filters.categoryId === cat.id}">${escapeHtml(cat.name)}</button>
     `)
@@ -199,12 +232,11 @@ function renderCategoryStrip() {
 
 /* ==================== 渲染：封面图画廊卡片 ==================== */
 function renderPosterMarkup(item) {
-  const tint = POSTER_TINTS[item.categoryId] || '#f1f1f2';
   const tags = (item.tags || []).slice(0, 3)
     .map((t) => `<span class="poster-tag">#${escapeHtml(t)}</span>`)
     .join('');
   return `
-    <div class="discover-poster" style="--poster-bg:${tint}">
+    <div class="discover-poster">
       <span class="poster-domain">${escapeHtml(item.siteName || item.domain)}</span>
       <div class="poster-title">${escapeHtml(item.title)}</div>
       <div class="poster-tags">${tags}</div>
@@ -279,7 +311,6 @@ function renderCards() {
     `;
   }).join('');
 
-  // 若外链封面加载失败，优雅切换为排版海报，不留破图
   grid.querySelectorAll('img[data-fallback-poster]').forEach((img) => {
     img.addEventListener('error', () => {
       const id = img.dataset.fallbackPoster;
@@ -290,7 +321,168 @@ function renderCards() {
   });
 }
 
-/* ==================== 封面灯箱 ==================== */
+/* ==================== 渲染：管理后台 ==================== */
+function switchAdminTab(tab) {
+  state.admin.tab = tab;
+  const isItems = tab === 'items';
+  $('#admin-tab-items').classList.toggle('is-active', isItems);
+  $('#admin-tab-categories').classList.toggle('is-active', !isItems);
+  $('#admin-panel-items').classList.toggle('is-hidden', !isItems);
+  $('#admin-panel-categories').classList.toggle('is-hidden', isItems);
+  $('#admin-add-item-btn').classList.toggle('is-hidden', !isItems);
+  $('#admin-add-cat-btn').classList.toggle('is-hidden', isItems);
+  $('#admin-reclassify-btn').classList.toggle('is-hidden', isItems);
+}
+
+function renderAdmin() {
+  switchAdminTab(state.admin.tab);
+  renderAdminItemsTable();
+  renderAdminCategoriesTable();
+}
+
+function updateAdminBulkBar() {
+  const count = state.admin.selectedIds.size;
+  $('#admin-bulk-bar').classList.toggle('is-hidden', count === 0);
+  $('#admin-bulk-count').textContent = `已选 ${count} 项`;
+  const allChecked = state.adminItems.length > 0 && state.adminItems.every((i) => state.admin.selectedIds.has(i.id));
+  $('#admin-select-all').checked = allChecked;
+}
+
+function renderAdminItemsTable() {
+  const tbody = $('#admin-items-tbody');
+  if (!state.adminItems.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--ink-60);padding:32px;">暂无匹配内容</td></tr>';
+    updateAdminBulkBar();
+    return;
+  }
+
+  tbody.innerHTML = state.adminItems.map((item) => {
+    const checked = state.admin.selectedIds.has(item.id) ? 'checked' : '';
+    const catOptions = state.categories
+      .map((c) => `<option value="${c.id}" ${c.id === item.categoryId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`)
+      .join('');
+    const thumb = item.image
+      ? `<img class="admin-thumb" src="${escapeHtml(item.image)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+      : `<div class="admin-thumb-placeholder">${item.type === 'github' ? 'GH' : '文'}</div>`;
+    const metaLabel = item.type === 'github'
+      ? `GitHub${item.github?.stars ? ` · ★${formatNumber(item.github.stars)}` : ''}`
+      : (item.domain || '文章');
+
+    return `
+      <tr data-row-id="${item.id}">
+        <td class="col-check"><input type="checkbox" class="admin-row-check" value="${item.id}" ${checked} aria-label="选择 ${escapeHtml(item.title)}"></td>
+        <td>
+          <div class="admin-item-cell">
+            ${thumb}
+            <div class="admin-item-text">
+              <div class="admin-item-title">${item.pinned ? '★ ' : ''}${escapeHtml(item.title)}</div>
+              <div class="admin-item-url">${escapeHtml(item.url)}</div>
+            </div>
+          </div>
+        </td>
+        <td class="col-cat">
+          <select class="inline-cat-select" data-inline-cat="${item.id}" aria-label="修改类别">${catOptions}</select>
+        </td>
+        <td class="col-meta" style="color:var(--ink-60);font-size:12.5px;">${escapeHtml(metaLabel)}</td>
+        <td class="col-actions">
+          <div class="row-actions">
+            <button type="button" class="row-btn${item.pinned ? ' is-pin' : ''}" data-admin-pin="${item.id}">${item.pinned ? '已置顶' : '置顶'}</button>
+            <button type="button" class="row-btn" data-admin-edit-item="${item.id}">编辑</button>
+            <button type="button" class="row-btn is-danger" data-admin-del-item="${item.id}">删除</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  updateAdminBulkBar();
+}
+
+function renderAdminCategoriesTable() {
+  const tbody = $('#admin-cats-tbody');
+  const total = state.categories.length;
+
+  tbody.innerHTML = state.categories.map((cat, idx) => {
+    const kws = (cat.keywords || []).slice(0, 8)
+      .map((k) => `<span class="kw-pill">${escapeHtml(k)}</span>`)
+      .join('');
+    const more = (cat.keywords || []).length > 8
+      ? `<span class="kw-pill">+${cat.keywords.length - 8}</span>`
+      : '';
+
+    return `
+      <tr>
+        <td class="col-order">
+          <div class="order-btns">
+            <button type="button" class="order-btn" data-cat-move="up" data-cat-id="${cat.id}" ${idx === 0 ? 'disabled' : ''} title="上移">↑</button>
+            <button type="button" class="order-btn" data-cat-move="down" data-cat-id="${cat.id}" ${idx === total - 1 ? 'disabled' : ''} title="下移">↓</button>
+          </div>
+        </td>
+        <td>
+          <div class="cat-name-cell">
+            <span class="cat-color-dot" style="background:${escapeHtml(cat.accent || '#161823')}"></span>
+            <span>${escapeHtml(cat.name)}</span>
+          </div>
+        </td>
+        <td class="col-count">${cat.count || 0}</td>
+        <td><div class="kw-list">${kws}${more}</div></td>
+        <td class="col-actions">
+          <div class="row-actions">
+            <button type="button" class="row-btn" data-admin-edit-cat="${cat.id}">编辑</button>
+            <button type="button" class="row-btn is-danger" data-admin-del-cat="${cat.id}" ${total <= 1 ? 'disabled' : ''}>删除</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function openAdminItemModal(item) {
+  $('#admin-item-modal-title').textContent = '编辑内容';
+  $('#ai-id').value = item.id;
+  $('#ai-title').value = item.title || '';
+  $('#ai-url').value = item.url || '';
+  $('#ai-cat').value = item.categoryId || state.categories[0]?.id || '';
+  $('#ai-type').value = item.type || 'article';
+  $('#ai-image').value = item.image || '';
+  $('#ai-desc').value = item.description || '';
+  $('#ai-tags').value = (item.tags || []).join(', ');
+  $('#ai-notes').value = item.notes || '';
+  $('#ai-pinned').checked = Boolean(item.pinned);
+  $('#admin-item-modal').classList.remove('is-hidden');
+}
+
+function openCategoryModal(cat = null) {
+  const isEdit = Boolean(cat);
+  $('#cat-modal-title').textContent = isEdit ? '编辑类别' : '新建类别';
+  $('#cat-edit-id').value = isEdit ? cat.id : '';
+  $('#cat-name-input').value = cat?.name || '';
+  $('#cat-accent-input').value = cat?.accent || '#161823';
+  $('#cat-keywords-input').value = (cat?.keywords || []).join(', ');
+  $('#cat-desc-input').value = cat?.description || '';
+  $('#category-modal').classList.remove('is-hidden');
+  $('#cat-name-input').focus();
+}
+
+function openDeleteCategoryModal(cat) {
+  const others = state.categories.filter((c) => c.id !== cat.id);
+  if (!others.length) {
+    showToast('至少需要保留一个类别', true);
+    return;
+  }
+  $('#del-cat-id').value = cat.id;
+  const count = cat.count || 0;
+  $('#del-cat-message').textContent = count > 0
+    ? `「${cat.name}」下还有 ${count} 条内容，删除前请选择这些内容的去向：`
+    : `确定删除类别「${cat.name}」吗？`;
+  $('#del-cat-reassign-wrap').classList.toggle('is-hidden', count === 0);
+  $('#del-cat-target').innerHTML = others
+    .map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`)
+    .join('');
+  $('#delete-cat-modal').classList.remove('is-hidden');
+}
+
+/* ==================== 灯箱 ==================== */
 function openLightbox(itemId) {
   const item = state.items.find((i) => i.id === itemId);
   if (!item) return;
@@ -312,7 +504,7 @@ function closeLightbox() {
   state.lightboxItemId = null;
 }
 
-/* ==================== 渲染：知识库 ==================== */
+/* ==================== 知识库 ==================== */
 function renderKnowledgeBase() {
   if (!state.overview) return;
 
@@ -351,9 +543,7 @@ function renderKnowledgeBase() {
           <button type="button" class="danger-link" id="delete-current-topic-btn">删除</button>
         </div>
       </div>
-
       <div class="kb-prose">${renderSimpleMarkdown(topic.content)}</div>
-
       ${linked.length ? `<div class="kb-compact-grid">${linked.map(renderCompactCard).join('')}</div>` : ''}
     `;
 
@@ -366,7 +556,7 @@ function renderKnowledgeBase() {
       await loadAll();
     });
   } else {
-    const cat = state.overview.categories.find((c) => c.id === state.kbSelection.id);
+    const cat = state.overview.categories.find((c) => c.id === state.kbSelection.id) || state.overview.categories[0];
     if (!cat) return;
     api(`/api/items?categoryId=${encodeURIComponent(cat.id)}&sort=pinned`).then((res) => {
       const domainItems = res.items;
@@ -379,10 +569,7 @@ function renderKnowledgeBase() {
       `;
 
       $('#synthesize-cat-btn')?.addEventListener('click', () => {
-        const autoDraft = domainItems
-          .slice(0, 6)
-          .map((it) => `- **${it.title}**：${it.notes || it.description}`)
-          .join('\n');
+        const autoDraft = domainItems.slice(0, 6).map((it) => `- **${it.title}**：${it.notes || it.description}`).join('\n');
         openTopicModal({
           title: cat.name,
           categoryId: cat.id,
@@ -422,6 +609,10 @@ function populateFormSelects() {
   $('#clip-category').innerHTML = `<option value="auto">自动分类</option>${catOptions}`;
   $('#drawer-category-select').innerHTML = catOptions;
   $('#topic-category-select').innerHTML = catOptions;
+  $('#ai-cat').innerHTML = catOptions;
+  $('#admin-bulk-cat').innerHTML = catOptions;
+  $('#admin-cat-filter').innerHTML = `<option value="all">全部类别</option>${catOptions}`;
+  $('#admin-cat-filter').value = state.admin.categoryId;
 
   const topicOptions = state.topics
     .map((t) => `<option value="${t.id}">${escapeHtml(t.title)}</option>`)
@@ -552,14 +743,17 @@ function bindEvents() {
     if (e.key === 'Escape') {
       $('#clip-modal').classList.add('is-hidden');
       $('#topic-modal').classList.add('is-hidden');
+      $('#admin-item-modal').classList.add('is-hidden');
+      $('#category-modal').classList.add('is-hidden');
+      $('#delete-cat-modal').classList.add('is-hidden');
       closeLightbox();
       closeDetailDrawer();
     }
   });
 
-  document.querySelectorAll('.mini-seg-btn').forEach((btn) => {
+  document.querySelectorAll('.topbar-right-filters .mini-seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.mini-seg-btn').forEach((b) => b.classList.remove('is-active'));
+      document.querySelectorAll('.topbar-right-filters .mini-seg-btn').forEach((b) => b.classList.remove('is-active'));
       btn.classList.add('is-active');
       state.filters.type = btn.dataset.type;
       reloadItemsOnly();
@@ -584,18 +778,11 @@ function bindEvents() {
     reloadItemsOnly();
   });
 
-  // 卡片墙点击：封面进灯箱，查看详情进抽屉，分类胶囊直接筛选
   $('#cards-grid').addEventListener('click', (e) => {
     const media = e.target.closest('[data-lightbox]');
-    if (media) {
-      openLightbox(media.dataset.lightbox);
-      return;
-    }
+    if (media) { openLightbox(media.dataset.lightbox); return; }
     const detailBtn = e.target.closest('[data-open-detail]');
-    if (detailBtn) {
-      openDetailDrawer(detailBtn.dataset.openDetail);
-      return;
-    }
+    if (detailBtn) { openDetailDrawer(detailBtn.dataset.openDetail); return; }
     const catBtn = e.target.closest('[data-filter-cat]');
     if (catBtn) {
       state.filters.categoryId = catBtn.dataset.filterCat;
@@ -604,7 +791,7 @@ function bindEvents() {
     }
   });
 
-  // 灯箱事件
+  // 灯箱
   $('#lightbox-close-btn').addEventListener('click', closeLightbox);
   $('#cover-lightbox').addEventListener('click', (e) => {
     if (e.target === $('#cover-lightbox')) closeLightbox();
@@ -623,6 +810,7 @@ function bindEvents() {
   };
   $('#open-clip-modal-btn').addEventListener('click', openClipModal);
   $('#empty-add-btn').addEventListener('click', openClipModal);
+  $('#admin-add-item-btn').addEventListener('click', openClipModal);
   $('#close-clip-modal-btn').addEventListener('click', () => $('#clip-modal').classList.add('is-hidden'));
   $('#cancel-clip-btn').addEventListener('click', () => $('#clip-modal').classList.add('is-hidden'));
 
@@ -652,6 +840,212 @@ function bindEvents() {
       showToast(err.message, true);
     } finally {
       btn.disabled = false;
+    }
+  });
+
+  /* ==================== 管理后台事件 ==================== */
+  document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => switchAdminTab(btn.dataset.adminTab));
+  });
+
+  let adminSearchTimer;
+  $('#admin-search-input').addEventListener('input', (e) => {
+    state.admin.q = e.target.value;
+    clearTimeout(adminSearchTimer);
+    adminSearchTimer = setTimeout(reloadAdminItemsOnly, 160);
+  });
+  $('#admin-cat-filter').addEventListener('change', (e) => {
+    state.admin.categoryId = e.target.value;
+    reloadAdminItemsOnly();
+  });
+  $('#admin-type-filter').addEventListener('change', (e) => {
+    state.admin.type = e.target.value;
+    reloadAdminItemsOnly();
+  });
+
+  $('#admin-select-all').addEventListener('change', (e) => {
+    if (e.target.checked) state.adminItems.forEach((i) => state.admin.selectedIds.add(i.id));
+    else state.admin.selectedIds.clear();
+    renderAdminItemsTable();
+  });
+
+  $('#admin-items-tbody').addEventListener('change', async (e) => {
+    const chk = e.target.closest('.admin-row-check');
+    if (chk) {
+      if (chk.checked) state.admin.selectedIds.add(chk.value);
+      else state.admin.selectedIds.delete(chk.value);
+      updateAdminBulkBar();
+      return;
+    }
+    const sel = e.target.closest('[data-inline-cat]');
+    if (sel) {
+      await api(`/api/items/${sel.dataset.inlineCat}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ categoryId: sel.value })
+      });
+      showToast('已修改类别');
+      await loadAll();
+    }
+  });
+
+  $('#admin-items-tbody').addEventListener('click', async (e) => {
+    const pinBtn = e.target.closest('[data-admin-pin]');
+    if (pinBtn) {
+      const item = state.adminItems.find((i) => i.id === pinBtn.dataset.adminPin);
+      if (!item) return;
+      await api(`/api/items/${item.id}`, { method: 'PATCH', body: JSON.stringify({ pinned: !item.pinned }) });
+      await loadAll();
+      return;
+    }
+    const editBtn = e.target.closest('[data-admin-edit-item]');
+    if (editBtn) {
+      const item = state.adminItems.find((i) => i.id === editBtn.dataset.adminEditItem);
+      if (item) openAdminItemModal(item);
+      return;
+    }
+    const delBtn = e.target.closest('[data-admin-del-item]');
+    if (delBtn) {
+      const item = state.adminItems.find((i) => i.id === delBtn.dataset.adminDelItem);
+      if (!item || !confirm(`删除「${item.title}」？`)) return;
+      await api(`/api/items/${item.id}`, { method: 'DELETE' });
+      state.admin.selectedIds.delete(item.id);
+      showToast('已删除');
+      await loadAll();
+    }
+  });
+
+  // 批量操作
+  $('#admin-bulk-move-btn').addEventListener('click', async () => {
+    const ids = Array.from(state.admin.selectedIds);
+    const categoryId = $('#admin-bulk-cat').value;
+    await api('/api/items/bulk', { method: 'POST', body: JSON.stringify({ action: 'move', ids, categoryId }) });
+    state.admin.selectedIds.clear();
+    showToast(`已移动 ${ids.length} 项`);
+    await loadAll();
+  });
+
+  $('#admin-bulk-pin-btn').addEventListener('click', async () => {
+    const ids = Array.from(state.admin.selectedIds);
+    await api('/api/items/bulk', { method: 'POST', body: JSON.stringify({ action: 'pin', ids }) });
+    state.admin.selectedIds.clear();
+    showToast(`已置顶 ${ids.length} 项`);
+    await loadAll();
+  });
+
+  $('#admin-bulk-del-btn').addEventListener('click', async () => {
+    const ids = Array.from(state.admin.selectedIds);
+    if (!confirm(`确定批量删除选中的 ${ids.length} 条内容吗？`)) return;
+    await api('/api/items/bulk', { method: 'POST', body: JSON.stringify({ action: 'delete', ids }) });
+    state.admin.selectedIds.clear();
+    showToast(`已删除 ${ids.length} 项`);
+    await loadAll();
+  });
+
+  // 后台完整内容编辑弹窗
+  $('#close-admin-item-modal').addEventListener('click', () => $('#admin-item-modal').classList.add('is-hidden'));
+  $('#cancel-admin-item-btn').addEventListener('click', () => $('#admin-item-modal').classList.add('is-hidden'));
+  $('#admin-item-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = $('#ai-id').value;
+    const tags = $('#ai-tags').value.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
+    try {
+      await api(`/api/items/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          title: $('#ai-title').value.trim(),
+          url: $('#ai-url').value.trim(),
+          categoryId: $('#ai-cat').value,
+          type: $('#ai-type').value,
+          image: $('#ai-image').value.trim(),
+          description: $('#ai-desc').value.trim(),
+          tags,
+          notes: $('#ai-notes').value,
+          pinned: $('#ai-pinned').checked
+        })
+      });
+      $('#admin-item-modal').classList.add('is-hidden');
+      showToast('已保存');
+      await loadAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  // 类别管理事件
+  $('#admin-add-cat-btn').addEventListener('click', () => openCategoryModal());
+  $('#admin-reclassify-btn').addEventListener('click', async () => {
+    const res = await api('/api/items/reclassify', { method: 'POST' });
+    showToast(`已按当前类别关键词重新归类 ${res.total} 条内容`);
+    await loadAll();
+  });
+
+  $('#admin-cats-tbody').addEventListener('click', async (e) => {
+    const moveBtn = e.target.closest('[data-cat-move]');
+    if (moveBtn) {
+      await api(`/api/categories/${moveBtn.dataset.catId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ move: moveBtn.dataset.catMove })
+      });
+      await loadAll();
+      return;
+    }
+    const editBtn = e.target.closest('[data-admin-edit-cat]');
+    if (editBtn) {
+      const cat = state.categories.find((c) => c.id === editBtn.dataset.adminEditCat);
+      if (cat) openCategoryModal(cat);
+      return;
+    }
+    const delBtn = e.target.closest('[data-admin-del-cat]');
+    if (delBtn) {
+      const cat = state.categories.find((c) => c.id === delBtn.dataset.adminDelCat);
+      if (cat) openDeleteCategoryModal(cat);
+    }
+  });
+
+  $('#cat-color-swatches').addEventListener('click', (e) => {
+    const sw = e.target.closest('[data-color]');
+    if (sw) $('#cat-accent-input').value = sw.dataset.color;
+  });
+
+  $('#close-cat-modal-btn').addEventListener('click', () => $('#category-modal').classList.add('is-hidden'));
+  $('#cancel-cat-btn').addEventListener('click', () => $('#category-modal').classList.add('is-hidden'));
+  $('#category-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const editId = $('#cat-edit-id').value;
+    const payload = {
+      name: $('#cat-name-input').value.trim(),
+      accent: $('#cat-accent-input').value,
+      keywords: $('#cat-keywords-input').value.split(/[,，\n]/).map((s) => s.trim()).filter(Boolean),
+      description: $('#cat-desc-input').value.trim()
+    };
+    try {
+      if (editId) {
+        await api(`/api/categories/${editId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        showToast('类别已更新');
+      } else {
+        await api('/api/categories', { method: 'POST', body: JSON.stringify(payload) });
+        showToast('类别已新建');
+      }
+      $('#category-modal').classList.add('is-hidden');
+      await loadAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  $('#close-del-cat-btn').addEventListener('click', () => $('#delete-cat-modal').classList.add('is-hidden'));
+  $('#cancel-del-cat-btn').addEventListener('click', () => $('#delete-cat-modal').classList.add('is-hidden'));
+  $('#delete-cat-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = $('#del-cat-id').value;
+    const target = $('#del-cat-target').value;
+    try {
+      const res = await api(`/api/categories/${id}?reassignTo=${encodeURIComponent(target)}`, { method: 'DELETE' });
+      $('#delete-cat-modal').classList.add('is-hidden');
+      showToast(res.movedCount > 0 ? `已删除并将 ${res.movedCount} 条内容迁移至「${res.reassignedTo.name}」` : '类别已删除');
+      await loadAll();
+    } catch (err) {
+      showToast(err.message, true);
     }
   });
 

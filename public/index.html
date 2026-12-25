@@ -54,6 +54,13 @@
             </svg>
             <span class="nav-label">插件</span>
           </button>
+
+          <button type="button" class="nav-pill" id="nav-admin" data-view="admin">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="11" cy="18" r="2" fill="currentColor"/>
+            </svg>
+            <span class="nav-label">管理</span>
+          </button>
         </nav>
       </div>
 
@@ -199,6 +206,80 @@
                     <li>在插件设置填入上方 Endpoint 与 Token，按 <code>Alt+Shift+S</code> 或右键一键收录</li>
                   </ol>
                 </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 视图：管理后台（内容 CRUD + 类别 CRUD） -->
+        <section class="view-section" id="view-admin" aria-label="管理后台">
+          <div class="inner-wall">
+            <div class="admin-topbar">
+              <div class="mini-seg" role="tablist" aria-label="管理模块">
+                <button type="button" class="mini-seg-btn is-active" id="admin-tab-items" data-admin-tab="items">内容管理</button>
+                <button type="button" class="mini-seg-btn" id="admin-tab-categories" data-admin-tab="categories">类别管理</button>
+              </div>
+
+              <div class="admin-topbar-actions">
+                <button type="button" class="pill-btn is-hidden" id="admin-reclassify-btn">按规则重分类</button>
+                <button type="button" class="cta-pill inline-cta" id="admin-add-item-btn">+ 新增内容</button>
+                <button type="button" class="cta-pill inline-cta is-hidden" id="admin-add-cat-btn">+ 新建类别</button>
+              </div>
+            </div>
+
+            <!-- 内容管理面板 -->
+            <div id="admin-panel-items">
+              <div class="admin-filter-row">
+                <input type="search" id="admin-search-input" class="text-input admin-search" placeholder="筛选标题、链接或标签…" aria-label="筛选内容">
+                <select id="admin-cat-filter" class="mini-select" aria-label="按类别筛选"></select>
+                <select id="admin-type-filter" class="mini-select" aria-label="按来源筛选">
+                  <option value="all">全部来源</option>
+                  <option value="github">GitHub</option>
+                  <option value="article">文章</option>
+                </select>
+              </div>
+
+              <div class="admin-bulk-bar is-hidden" id="admin-bulk-bar">
+                <span id="admin-bulk-count">已选 0 项</span>
+                <div class="admin-bulk-actions">
+                  <select id="admin-bulk-cat" class="mini-select" aria-label="移动到类别"></select>
+                  <button type="button" class="pill-btn" id="admin-bulk-move-btn">移动类别</button>
+                  <button type="button" class="pill-btn" id="admin-bulk-pin-btn">置顶</button>
+                  <button type="button" class="danger-link" id="admin-bulk-del-btn">批量删除</button>
+                </div>
+              </div>
+
+              <div class="admin-table-wrap">
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th class="col-check"><input type="checkbox" id="admin-select-all" aria-label="全选"></th>
+                      <th>内容</th>
+                      <th class="col-cat">类别</th>
+                      <th class="col-meta">来源</th>
+                      <th class="col-actions">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-items-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- 类别管理面板 -->
+            <div id="admin-panel-categories" class="is-hidden">
+              <div class="admin-table-wrap">
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th class="col-order">排序</th>
+                      <th>类别</th>
+                      <th class="col-count">内容数</th>
+                      <th>自动分类关键词</th>
+                      <th class="col-actions">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-cats-tbody"></tbody>
+                </table>
               </div>
             </div>
           </div>
@@ -352,6 +433,133 @@
         <div class="modal-footer">
           <button type="button" class="pill-btn" id="cancel-topic-btn">取消</button>
           <button type="submit" class="cta-pill inline-cta" id="save-topic-btn">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 弹窗：后台完整编辑内容 -->
+  <div class="modal-backdrop is-hidden" id="admin-item-modal" role="dialog" aria-modal="true" aria-labelledby="admin-item-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2 id="admin-item-modal-title">编辑内容</h2>
+        <button type="button" class="icon-close-btn" id="close-admin-item-modal" aria-label="关闭">×</button>
+      </div>
+      <form id="admin-item-form" class="modal-form">
+        <input type="hidden" id="ai-id">
+        <div class="form-row-2">
+          <div class="form-field">
+            <label class="field-label" for="ai-title">标题</label>
+            <input type="text" id="ai-title" class="text-input" required>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="ai-url">链接</label>
+            <input type="url" id="ai-url" class="text-input" required>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-field">
+            <label class="field-label" for="ai-cat">类别</label>
+            <select id="ai-cat" class="select-control"></select>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="ai-type">来源类型</label>
+            <select id="ai-type" class="select-control">
+              <option value="github">GitHub 项目</option>
+              <option value="article">文章帖子</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="field-label" for="ai-image">封面图 URL</label>
+          <input type="url" id="ai-image" class="text-input" placeholder="留空自动生成默认封面">
+        </div>
+        <div class="form-field">
+          <label class="field-label" for="ai-desc">首页基本概括</label>
+          <textarea id="ai-desc" class="textarea-input" rows="2"></textarea>
+        </div>
+        <div class="form-field">
+          <label class="field-label" for="ai-tags">标签（逗号分隔）</label>
+          <input type="text" id="ai-tags" class="text-input">
+        </div>
+        <div class="form-field">
+          <label class="field-label" for="ai-notes">个人笔记</label>
+          <textarea id="ai-notes" class="textarea-input" rows="3"></textarea>
+        </div>
+        <label class="check-row" style="margin-bottom:12px;">
+          <input type="checkbox" id="ai-pinned">
+          <span>置顶显示</span>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="pill-btn" id="cancel-admin-item-btn">取消</button>
+          <button type="submit" class="cta-pill inline-cta">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 弹窗：新建/编辑类别 -->
+  <div class="modal-backdrop is-hidden" id="category-modal" role="dialog" aria-modal="true" aria-labelledby="cat-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="cat-modal-title">新建类别</h2>
+        <button type="button" class="icon-close-btn" id="close-cat-modal-btn" aria-label="关闭">×</button>
+      </div>
+      <form id="category-form" class="modal-form">
+        <input type="hidden" id="cat-edit-id">
+        <div class="form-row-2">
+          <div class="form-field">
+            <label class="field-label" for="cat-name-input">类别名称</label>
+            <input type="text" id="cat-name-input" class="text-input" placeholder="例如：Web / UI" required>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="cat-accent-input">标识色</label>
+            <div class="color-picker-row">
+              <input type="color" id="cat-accent-input" class="color-input" value="#161823">
+              <div class="color-swatches" id="cat-color-swatches">
+                <button type="button" class="swatch" data-color="#161823" style="background:#161823"></button>
+                <button type="button" class="swatch" data-color="#C85A32" style="background:#C85A32"></button>
+                <button type="button" class="swatch" data-color="#2B6CB0" style="background:#2B6CB0"></button>
+                <button type="button" class="swatch" data-color="#2F6F5B" style="background:#2F6F5B"></button>
+                <button type="button" class="swatch" data-color="#B57A1A" style="background:#B57A1A"></button>
+                <button type="button" class="swatch" data-color="#7B4B94" style="background:#7B4B94"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="field-label" for="cat-keywords-input">自动分类关键词（逗号分隔）</label>
+          <textarea id="cat-keywords-input" class="textarea-input" rows="3" placeholder="react, vue, css, figma, 前端, 设计"></textarea>
+        </div>
+        <div class="form-field">
+          <label class="field-label" for="cat-desc-input">说明（可选）</label>
+          <input type="text" id="cat-desc-input" class="text-input" placeholder="简短描述该类别涵盖的内容">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="pill-btn" id="cancel-cat-btn">取消</button>
+          <button type="submit" class="cta-pill inline-cta">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 弹窗：删除类别并迁移内容 -->
+  <div class="modal-backdrop is-hidden" id="delete-cat-modal" role="dialog" aria-modal="true" aria-labelledby="del-cat-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="del-cat-title">删除类别</h2>
+        <button type="button" class="icon-close-btn" id="close-del-cat-btn" aria-label="关闭">×</button>
+      </div>
+      <form id="delete-cat-form" class="modal-form">
+        <input type="hidden" id="del-cat-id">
+        <p class="drawer-desc" id="del-cat-message"></p>
+        <div class="form-field" id="del-cat-reassign-wrap">
+          <label class="field-label" for="del-cat-target">将该类别下的内容迁移至</label>
+          <select id="del-cat-target" class="select-control"></select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="pill-btn" id="cancel-del-cat-btn">取消</button>
+          <button type="submit" class="cta-pill inline-cta" style="background:var(--danger);color:#fff;">确认删除</button>
         </div>
       </form>
     </div>

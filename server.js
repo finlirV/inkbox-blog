@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const store = require('./lib/store');
-const { CATEGORIES, classifyItem, findRelatedItems } = require('./lib/classifier');
+const { classifyItem, findRelatedItems } = require('./lib/classifier');
 const { enrichClipPayload } = require('./lib/extractor');
 
 const app = express();
@@ -17,7 +17,6 @@ app.use(cors({
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// 健康检查（浏览器插件「测试连接」也会调用）
 app.get('/api/health', async (req, res) => {
   try {
     const settings = await store.getSettings();
@@ -34,18 +33,18 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// 获取博客配置、分类元数据与知识库统计
 app.get('/api/meta', async (req, res) => {
   try {
-    const [settings, overview, topics] = await Promise.all([
+    const [settings, overview, categories, topics] = await Promise.all([
       store.getSettings(),
       store.getKnowledgeOverview(),
+      store.listCategories(),
       store.listTopics()
     ]);
     res.json({
       settings,
       overview,
-      categories: CATEGORIES,
+      categories,
       topicsSummary: topics.map((t) => ({ id: t.id, title: t.title, categoryId: t.categoryId }))
     });
   } catch (err) {
@@ -53,7 +52,6 @@ app.get('/api/meta', async (req, res) => {
   }
 });
 
-// 更新博客标题/副标题或重置插件密钥
 app.patch('/api/settings', async (req, res) => {
   try {
     if (req.body.rotateToken) {
@@ -67,7 +65,46 @@ app.patch('/api/settings', async (req, res) => {
   }
 });
 
-// 获取卡片列表
+/* ==================== 动态类别管理 CRUD ==================== */
+app.get('/api/categories', async (req, res) => {
+  try {
+    const categories = await store.listCategories();
+    res.json({ categories });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/categories', async (req, res) => {
+  try {
+    const category = await store.createCategory(req.body);
+    res.status(201).json({ category });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.patch('/api/categories/:id', async (req, res) => {
+  try {
+    const category = await store.updateCategory(req.params.id, req.body);
+    if (!category) return res.status(404).json({ error: '未找到该类别' });
+    res.json({ category });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/categories/:id', async (req, res) => {
+  try {
+    const result = await store.deleteCategory(req.params.id, req.query.reassignTo || null);
+    if (!result) return res.status(404).json({ error: '未找到该类别' });
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+/* ==================== 内容卡片 CRUD ==================== */
 app.get('/api/items', async (req, res) => {
   try {
     const items = await store.listItems({
@@ -84,7 +121,24 @@ app.get('/api/items', async (req, res) => {
   }
 });
 
-// 获取单张卡片详情 + 自动关联卡片
+app.post('/api/items/reclassify', async (req, res) => {
+  try {
+    const result = await store.reclassifyAll();
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/items/bulk', async (req, res) => {
+  try {
+    const result = await store.bulkUpdateItems(req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 app.get('/api/items/:id', async (req, res) => {
   try {
     const [item, allItems] = await Promise.all([
@@ -99,40 +153,41 @@ app.get('/api/items/:id', async (req, res) => {
   }
 });
 
-// 预览自动分类结果（供浏览器插件弹窗与网页表单实时展示预测分类）
-app.post('/api/classify-preview', (req, res) => {
-  const result = classifyItem(req.body || {});
-  res.json(result);
+app.post('/api/classify-preview', async (req, res) => {
+  try {
+    const categories = await store.listCategories();
+    const result = classifyItem(req.body || {}, categories);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
-// 一键收录核心接口（同时服务浏览器插件与网页快捷收录）
 app.post('/api/clip', async (req, res) => {
   try {
-    const settings = await store.getSettings();
+    const [settings, categories] = await Promise.all([
+      store.getSettings(),
+      store.listCategories()
+    ]);
     const source = req.body.source === 'extension' ? 'extension' : 'web';
 
-    // 来自浏览器插件的跨域请求必须校验个人 Clipper Token
     if (source === 'extension') {
       const providedToken = req.header('X-Clipper-Token') || req.body.token || '';
       if (!providedToken || providedToken !== settings.clipperToken) {
         return res.status(401).json({
-          error: 'Clipper Token 验证失败，请从博客「插件配置」页复制最新密钥。'
+          error: 'Clipper Token 验证失败，请从博客「插件」页复制最新密钥。'
         });
       }
     }
 
     const enriched = await enrichClipPayload(req.body);
-    const classification = classifyItem({
-      ...enriched,
-      tags: req.body.tags
-    });
+    const classification = classifyItem({ ...enriched, tags: req.body.tags }, categories);
 
-    // 若用户显式指定了分类则尊重手动选择，否则采用自动分类
     let categoryId = classification.categoryId;
     let category = classification.category;
     let autoClassified = true;
     if (req.body.categoryId && req.body.categoryId !== 'auto') {
-      const manualCat = CATEGORIES.find((c) => c.id === req.body.categoryId);
+      const manualCat = categories.find((c) => c.id === req.body.categoryId);
       if (manualCat) {
         categoryId = manualCat.id;
         category = manualCat.name;
@@ -151,17 +206,12 @@ app.post('/api/clip', async (req, res) => {
       topicId: req.body.topicId || null
     });
 
-    res.status(deduplicated ? 200 : 201).json({
-      item,
-      deduplicated,
-      classification
-    });
+    res.status(deduplicated ? 200 : 201).json({ item, deduplicated, classification });
   } catch (err) {
     res.status(400).json({ error: err.message || '收录失败，请检查链接格式' });
   }
 });
 
-// 更新卡片（编辑笔记、分类、标签、置顶）
 app.patch('/api/items/:id', async (req, res) => {
   try {
     const updated = await store.updateItem(req.params.id, req.body);
@@ -172,7 +222,6 @@ app.patch('/api/items/:id', async (req, res) => {
   }
 });
 
-// 删除卡片
 app.delete('/api/items/:id', async (req, res) => {
   try {
     const ok = await store.deleteItem(req.params.id);
@@ -183,17 +232,7 @@ app.delete('/api/items/:id', async (req, res) => {
   }
 });
 
-// 全库重新运行自动分类
-app.post('/api/items/reclassify', async (req, res) => {
-  try {
-    const result = await store.reclassifyAll();
-    res.json(result);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// 知识库专题 CRUD
+/* ==================== 知识专题 CRUD ==================== */
 app.get('/api/topics', async (req, res) => {
   try {
     const [topics, items] = await Promise.all([store.listTopics(), store.listItems()]);
@@ -237,11 +276,11 @@ app.delete('/api/topics/:id', async (req, res) => {
   }
 });
 
-// 一键导出整座知识库为 Markdown
 app.get('/api/export/markdown', async (req, res) => {
   try {
-    const [settings, items, topics] = await Promise.all([
+    const [settings, categories, items, topics] = await Promise.all([
       store.getSettings(),
+      store.listCategories(),
       store.listItems(),
       store.listTopics()
     ]);
@@ -268,7 +307,7 @@ app.get('/api/export/markdown', async (req, res) => {
     }
 
     lines.push('## 二、分类收藏归档', '');
-    for (const cat of CATEGORIES) {
+    for (const cat of categories) {
       const catItems = items.filter((i) => i.categoryId === cat.id);
       if (!catItems.length) continue;
       lines.push(`### ${cat.name} (${catItems.length})`, '');
@@ -277,7 +316,7 @@ app.get('/api/export/markdown', async (req, res) => {
         lines.push(`- **[${it.title}](${it.url})**${starText}`);
         if (it.description) lines.push(`  - 简介：${it.description}`);
         if (it.tags?.length) lines.push(`  - 标签：${it.tags.map((t) => `#${t}`).join(' ')}`);
-        if (it.notes) lines.push(`  - 个人笔记：${it.notes.replace(/\n/g, ' ')}`);
+        if (it.notes) lines.push(`  - 笔记：${it.notes.replace(/\n/g, ' ')}`);
       }
       lines.push('');
     }
@@ -290,7 +329,6 @@ app.get('/api/export/markdown', async (req, res) => {
   }
 });
 
-// SPA 兜底
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
