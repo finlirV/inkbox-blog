@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>墨匣 Clipper</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="ext-header">
+    <div class="ext-brand">
+      <span class="ext-mark">墨</span>
+      <span class="ext-name">墨匣 Clipper</span>
+    </div>
+    <div class="ext-tabs">
+      <button type="button" class="tab-btn is-active" id="tab-clip">收录</button>
+      <button type="button" class="tab-btn" id="tab-settings">设置</button>
+    </div>
+  </header>
+
+  <main class="ext-body">
+    <!-- 收录面板 -->
+    <section id="panel-clip">
+      <div class="notice is-hidden" id="unconfigured-notice">
+        请先在「设置」中填入你的博客地址与 Clipper Token。
+        <button type="button" class="inline-link" id="goto-settings-btn">去配置 →</button>
+      </div>
+
+      <div class="page-card" id="page-preview">
+        <div class="page-card-top">
+          <span class="source-pill" id="preview-source">检测中…</span>
+          <span class="type-pill" id="preview-type">网页</span>
+        </div>
+        <input type="text" id="clip-title" class="title-input" placeholder="页面标题">
+        <div class="page-url" id="preview-url"></div>
+        <div class="gh-stats is-hidden" id="preview-gh-stats"></div>
+      </div>
+
+      <div class="selection-box is-hidden" id="selection-preview"></div>
+
+      <div class="predict-bar">
+        <span class="predict-label">自动分类：</span>
+        <span class="predict-val" id="predict-category">识别中…</span>
+      </div>
+
+      <div class="field-group">
+        <label class="label" for="clip-topic">同步加入知识专题（可选）</label>
+        <select id="clip-topic" class="input">
+          <option value="">仅加入卡片墙，暂不指定专题</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label class="label" for="clip-tags">标签（逗号分隔，自动补全）</label>
+        <input type="text" id="clip-tags" class="input" placeholder="例如：AI, 值得研究">
+      </div>
+
+      <div class="field-group">
+        <label class="label" for="clip-notes">我的批注 / 收藏理由</label>
+        <textarea id="clip-notes" class="textarea" rows="3" placeholder="写一句为什么收藏它，后续检索知识库会非常有用…"></textarea>
+      </div>
+
+      <button type="button" class="btn-primary" id="save-clip-btn">一键收录到我的博客</button>
+
+      <div class="result-banner is-hidden" id="clip-result"></div>
+    </section>
+
+    <!-- 设置面板 -->
+    <section id="panel-settings" class="is-hidden">
+      <div class="field-group">
+        <label class="label" for="setting-endpoint">博客接口地址 (Endpoint)</label>
+        <input type="url" id="setting-endpoint" class="input mono" placeholder="http://localhost:8080">
+      </div>
+
+      <div class="field-group">
+        <label class="label" for="setting-token">个人密钥 (Clipper Token)</label>
+        <input type="text" id="setting-token" class="input mono" placeholder="从博客「浏览器插件」页面复制">
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn-secondary" id="test-conn-btn">测试连接</button>
+        <button type="button" class="btn-primary" id="save-settings-btn">保存配置</button>
+      </div>
+
+      <div class="result-banner is-hidden" id="settings-result"></div>
+    </section>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>

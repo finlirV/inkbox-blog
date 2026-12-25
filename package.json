@@ -1,0 +1,17 @@
+{
+  "name": "inkbox-personal-blog-kb",
+  "version": "1.0.0",
+  "description": "个人卡片式收藏博客、自动分类引擎、个人知识库与浏览器一键收藏插件",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
