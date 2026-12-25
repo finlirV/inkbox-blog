@@ -13,7 +13,7 @@ const state = {
     sort: 'pinned'
   },
   kbSelection: {
-    mode: 'topic', // 'topic' | 'category'
+    mode: 'topic',
     id: null
   },
   activeItem: null
@@ -45,7 +45,7 @@ function escapeHtml(str = '') {
 
 function formatNumber(n) {
   const num = Number(n || 0);
-  if (num >= 1000) return `${(num / 1000).toFixed(num >= 10000 ? 1 : 1)}k`;
+  if (num >= 1000) return `${(num / 1000).toFixed(1)}k`;
   return String(num);
 }
 
@@ -53,9 +53,9 @@ function formatRelativeTime(iso) {
   if (!iso) return '';
   const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
   if (diffSec < 60) return '刚刚';
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`;
-  if (diffSec < 86400 * 30) return `${Math.floor(diffSec / 86400)} 天前`;
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
+  if (diffSec < 86400 * 30) return `${Math.floor(diffSec / 86400)}d`;
   return new Date(iso).toLocaleDateString('zh-CN');
 }
 
@@ -72,13 +72,9 @@ function renderSimpleMarkdown(md = '') {
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) {
-      if (inList) {
-        html += '</ul>';
-        inList = false;
-      }
+      if (inList) { html += '</ul>'; inList = false; }
       continue;
     }
-
     if (line.startsWith('### ')) {
       if (inList) { html += '</ul>'; inList = false; }
       html += `<h3>${inlineFormat(line.slice(4))}</h3>`;
@@ -86,19 +82,15 @@ function renderSimpleMarkdown(md = '') {
       if (inList) { html += '</ul>'; inList = false; }
       html += `<h2>${inlineFormat(line.slice(3))}</h2>`;
     } else if (/^[-*]\s+/.test(line) || /^\d+\.\s+/.test(line)) {
-      if (!inList) {
-        html += '<ul>';
-        inList = true;
-      }
-      const itemText = line.replace(/^([-*]|\d+\.)\s+/, '');
-      html += `<li>${inlineFormat(itemText)}</li>`;
+      if (!inList) { html += '<ul>'; inList = true; }
+      html += `<li>${inlineFormat(line.replace(/^([-*]|\d+\.)\s+/, ''))}</li>`;
     } else {
       if (inList) { html += '</ul>'; inList = false; }
       html += `<p>${inlineFormat(line)}</p>`;
     }
   }
   if (inList) html += '</ul>';
-  return html || '<p class="empty-desc">暂无正文笔记，点击右上角「编辑专题」开始沉淀你的思考。</p>';
+  return html;
 }
 
 function showToast(message, isError = false) {
@@ -107,7 +99,7 @@ function showToast(message, isError = false) {
   el.className = `toast${isError ? ' is-error' : ''}`;
   el.textContent = message;
   container.appendChild(el);
-  setTimeout(() => el.remove(), 3200);
+  setTimeout(() => el.remove(), 2600);
 }
 
 async function api(url, options = {}) {
@@ -116,9 +108,7 @@ async function api(url, options = {}) {
     ...options
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || `请求失败 (${res.status})`);
-  }
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }
 
@@ -126,7 +116,6 @@ function getCategoryAccent(categoryId) {
   return state.categories.find((c) => c.id === categoryId)?.accent || '#8A8377';
 }
 
-/* ==================== 数据加载 ==================== */
 async function loadAll() {
   const [meta, itemsRes, topicsRes] = await Promise.all([
     api('/api/meta'),
@@ -141,11 +130,8 @@ async function loadAll() {
   state.topics = topicsRes.topics;
 
   if (!state.kbSelection.id) {
-    if (state.topics.length) {
-      state.kbSelection = { mode: 'topic', id: state.topics[0].id };
-    } else if (state.categories.length) {
-      state.kbSelection = { mode: 'category', id: state.categories[0].id };
-    }
+    if (state.topics.length) state.kbSelection = { mode: 'topic', id: state.topics[0].id };
+    else if (state.categories.length) state.kbSelection = { mode: 'category', id: state.categories[0].id };
   }
 
   renderHeader();
@@ -172,7 +158,6 @@ async function reloadItemsOnly() {
   renderCards();
 }
 
-/* ==================== 视图切换 ==================== */
 function switchView(viewName) {
   state.view = viewName;
   document.querySelectorAll('.nav-tab').forEach((btn) => {
@@ -184,27 +169,16 @@ function switchView(viewName) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-/* ==================== 渲染：头部与统计 ==================== */
 function renderHeader() {
-  if (!state.settings || !state.overview) return;
+  if (!state.settings) return;
   $('#blog-title-nav').textContent = state.settings.blogTitle;
-  $('#blog-title-hero').textContent = state.settings.blogTitle;
-  $('#blog-subtitle-hero').textContent = state.settings.blogSubtitle;
-
-  const ov = state.overview;
-  $('#hero-metrics').innerHTML = `
-    <div class="metric-item"><span class="metric-value">${ov.totalItems}</span><span class="metric-label">总收录卡片</span></div>
-    <div class="metric-item"><span class="metric-value">${ov.githubCount}</span><span class="metric-label">GitHub 项目</span></div>
-    <div class="metric-item"><span class="metric-value">${ov.articleCount}</span><span class="metric-label">文章帖子</span></div>
-    <div class="metric-item"><span class="metric-value">${ov.topicCount}</span><span class="metric-label">知识专题</span></div>
-  `;
 }
 
 function renderCategoryStrip() {
   if (!state.overview) return;
   const allChip = `
     <button type="button" class="cat-chip${state.filters.categoryId === 'all' ? ' is-active' : ''}" data-cat="all">
-      <span>全部领域</span>
+      <span>全部</span>
       <span class="cat-count">${state.overview.totalItems}</span>
     </button>
   `;
@@ -222,7 +196,6 @@ function renderCategoryStrip() {
   $('#category-strip').innerHTML = allChip + chips;
 }
 
-/* ==================== 渲染：卡片墙 ==================== */
 function renderCards() {
   const grid = $('#cards-grid');
   const empty = $('#cards-empty');
@@ -230,7 +203,7 @@ function renderCards() {
 
   if (state.filters.tag) {
     filterBar.classList.remove('is-hidden');
-    $('#active-filter-label').textContent = `当前按标签筛选：#${state.filters.tag}`;
+    $('#active-filter-label').textContent = `#${state.filters.tag}`;
   } else {
     filterBar.classList.add('is-hidden');
   }
@@ -256,8 +229,6 @@ function renderCards() {
         <div class="repo-meta-row">
           ${item.github?.language ? `<span class="repo-stat"><span class="lang-dot" style="background:${langColor}"></span>${escapeHtml(item.github.language)}</span>` : ''}
           ${item.github?.stars ? `<span class="repo-stat">★ ${formatNumber(item.github.stars)}</span>` : ''}
-          ${item.github?.forks ? `<span class="repo-stat">⑂ ${formatNumber(item.github.forks)}</span>` : ''}
-          ${item.github?.license ? `<span class="repo-stat">${escapeHtml(item.github.license)}</span>` : ''}
         </div>
       `
       : '';
@@ -267,7 +238,7 @@ function renderCards() {
       : '';
 
     const tagsHtml = (item.tags || [])
-      .slice(0, 4)
+      .slice(0, 3)
       .map((t) => `<button type="button" class="tag-pill" data-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`)
       .join('');
 
@@ -280,7 +251,6 @@ function renderCards() {
           </div>
           <div class="card-badges">
             ${item.pinned ? '<span class="mini-badge is-pin">置顶</span>' : ''}
-            ${item.source === 'extension' ? '<span class="mini-badge is-ext">插件收录</span>' : ''}
             <span>${formatRelativeTime(item.createdAt)}</span>
           </div>
         </div>
@@ -302,18 +272,15 @@ function renderCards() {
   }).join('');
 }
 
-/* ==================== 渲染：知识库视图 ==================== */
 function renderKnowledgeBase() {
   if (!state.overview) return;
 
-  $('#kb-topics-list').innerHTML = state.topics.length
-    ? state.topics.map((t) => `
-        <button type="button" class="kb-nav-item${state.kbSelection.mode === 'topic' && state.kbSelection.id === t.id ? ' is-active' : ''}" data-kb-mode="topic" data-kb-id="${t.id}">
-          <span class="kb-nav-title">${escapeHtml(t.title)}</span>
-          <span class="kb-nav-count">${(t.linkedItemIds || []).length}</span>
-        </button>
-      `).join('')
-    : '<p class="empty-desc">还没有自定义知识专题</p>';
+  $('#kb-topics-list').innerHTML = state.topics.map((t) => `
+    <button type="button" class="kb-nav-item${state.kbSelection.mode === 'topic' && state.kbSelection.id === t.id ? ' is-active' : ''}" data-kb-mode="topic" data-kb-id="${t.id}">
+      <span class="kb-nav-title">${escapeHtml(t.title)}</span>
+      <span class="kb-nav-count">${(t.linkedItemIds || []).length}</span>
+    </button>
+  `).join('');
 
   $('#kb-categories-list').innerHTML = state.overview.categories.map((cat) => `
     <button type="button" class="kb-nav-item${state.kbSelection.mode === 'category' && state.kbSelection.id === cat.id ? ' is-active' : ''}" data-kb-mode="category" data-kb-id="${cat.id}">
@@ -325,96 +292,72 @@ function renderKnowledgeBase() {
     </button>
   `).join('');
 
-  $('#kb-tag-cloud').innerHTML = state.overview.topTags.map((entry) => `
-    <button type="button" class="tag-pill" data-kb-tag="${escapeHtml(entry.tag)}">#${escapeHtml(entry.tag)} · ${entry.count}</button>
+  $('#kb-tag-cloud').innerHTML = state.overview.topTags.slice(0, 12).map((entry) => `
+    <button type="button" class="tag-pill" data-kb-tag="${escapeHtml(entry.tag)}">#${escapeHtml(entry.tag)}</button>
   `).join('');
 
   const canvas = $('#kb-main-canvas');
   if (state.kbSelection.mode === 'topic') {
     const topic = state.topics.find((t) => t.id === state.kbSelection.id);
-    if (!topic) {
-      canvas.innerHTML = '<div class="empty-state"><p class="empty-title">选择一个知识专题或自动分类查看</p></div>';
-      return;
-    }
-    const cat = state.categories.find((c) => c.id === topic.categoryId);
+    if (!topic) { canvas.innerHTML = ''; return; }
     const linked = topic.linkedItems || [];
 
     canvas.innerHTML = `
       <div class="kb-doc-head">
         <div>
-          <span class="mini-badge">${escapeHtml(cat?.name || '知识专题')} · 更新于 ${formatRelativeTime(topic.updatedAt)}</span>
-          <h3 class="kb-doc-title">${escapeHtml(topic.title)}</h3>
+          <h2 class="kb-doc-title">${escapeHtml(topic.title)}</h2>
           ${topic.summary ? `<p class="kb-doc-summary">${escapeHtml(topic.summary)}</p>` : ''}
         </div>
         <div class="kb-header-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="edit-current-topic-btn">编辑专题</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="edit-current-topic-btn">编辑</button>
           <button type="button" class="btn btn-danger-ghost btn-sm" id="delete-current-topic-btn">删除</button>
         </div>
       </div>
 
       <div class="kb-prose">${renderSimpleMarkdown(topic.content)}</div>
 
-      <div class="kb-linked-section">
-        <h4 class="kb-subhead">关联参考卡片 (${linked.length})</h4>
-        ${linked.length ? `
+      ${linked.length ? `
+        <div class="kb-linked-section">
           <div class="kb-compact-grid">
             ${linked.map(renderCompactCard).join('')}
           </div>
-        ` : '<p class="empty-desc">暂未关联卡片，可在「编辑专题」或任意卡片详情中挂载。</p>'}
-      </div>
+        </div>
+      ` : ''}
     `;
 
     $('#edit-current-topic-btn')?.addEventListener('click', () => openTopicModal(topic));
     $('#delete-current-topic-btn')?.addEventListener('click', async () => {
-      if (!confirm(`确定删除知识专题「${topic.title}」吗？（不会删除已收藏的卡片）`)) return;
+      if (!confirm(`删除「${topic.title}」？`)) return;
       await api(`/api/topics/${topic.id}`, { method: 'DELETE' });
       state.kbSelection = { mode: 'category', id: state.categories[0]?.id || null };
-      showToast('专题已删除');
+      showToast('已删除');
       await loadAll();
     });
   } else {
     const cat = state.overview.categories.find((c) => c.id === state.kbSelection.id);
     if (!cat) return;
-    const catItems = state.items.filter((i) => i.categoryId === cat.id);
-    // 确保即便卡片墙有筛选条件，也从全库获取该分类全部条目
     api(`/api/items?categoryId=${encodeURIComponent(cat.id)}&sort=pinned`).then((res) => {
       const domainItems = res.items;
       canvas.innerHTML = `
         <div class="kb-doc-head">
-          <div>
-            <span class="mini-badge">自动知识领域 · ${domainItems.length} 条沉淀</span>
-            <h3 class="kb-doc-title">${escapeHtml(cat.name)}</h3>
-            <p class="kb-doc-summary">${escapeHtml(cat.description)}</p>
-          </div>
-          <button type="button" class="btn btn-primary btn-sm" id="synthesize-cat-btn">将本领域整理为新专题</button>
+          <h2 class="kb-doc-title">${escapeHtml(cat.name)}</h2>
+          <button type="button" class="btn btn-primary btn-sm" id="synthesize-cat-btn">转为专题</button>
         </div>
 
-        ${cat.topTags.length ? `
-          <div style="margin-bottom:1.4rem;display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">
-            <span class="field-label" style="margin:0 0.25rem 0 0;">高频核心主题：</span>
-            ${cat.topTags.map((t) => `<button type="button" class="tag-pill" data-kb-tag="${escapeHtml(t.tag)}">#${escapeHtml(t.tag)} (${t.count})</button>`).join('')}
-          </div>
-        ` : ''}
-
-        <div class="kb-linked-section" style="border-top:0;padding-top:0;">
-          <h4 class="kb-subhead">该领域全部收藏 (${domainItems.length})</h4>
-          ${domainItems.length ? `<div class="kb-compact-grid">${domainItems.map(renderCompactCard).join('')}</div>` : '<p class="empty-desc">该分类下暂时还没有收藏内容。</p>'}
+        <div class="kb-compact-grid">
+          ${domainItems.map(renderCompactCard).join('')}
         </div>
       `;
 
       $('#synthesize-cat-btn')?.addEventListener('click', () => {
-        const autoDraft = [
-          `## ${cat.name} 核心沉淀`,
-          '',
-          cat.description,
-          '',
-          '## 关键项目与文章提炼',
-          ...domainItems.slice(0, 6).map((it) => `- **${it.title}**：${it.notes || it.description}`)
-        ].join('\n');
+        const autoDraft = domainItems
+          .slice(0, 6)
+          .map((it) => `- **${it.title}**：${it.notes || it.description}`)
+          .join('\n');
         openTopicModal({
-          title: `${cat.name} 知识梳理`,
+          title: `${cat.name}`,
           categoryId: cat.id,
-          summary: `汇总 ${domainItems.length} 条「${cat.name}」领域收藏形成的体系化笔记。`,
+          summary: '',
           content: autoDraft,
           linkedItemIds: domainItems.map((it) => it.id)
         }, true);
@@ -436,7 +379,6 @@ function renderCompactCard(item) {
   `;
 }
 
-/* ==================== 渲染：插件配置页 ==================== */
 function renderExtensionConfig() {
   if (!state.settings) return;
   $('#api-endpoint-input').value = window.location.origin;
@@ -448,25 +390,23 @@ function populateFormSelects() {
     .map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`)
     .join('');
 
-  $('#clip-category').innerHTML = `<option value="auto">智能自动分类（推荐）</option>${catOptions}`;
+  $('#clip-category').innerHTML = `<option value="auto">自动分类</option>${catOptions}`;
   $('#drawer-category-select').innerHTML = catOptions;
   $('#topic-category-select').innerHTML = catOptions;
 
   const topicOptions = state.topics
     .map((t) => `<option value="${t.id}">${escapeHtml(t.title)}</option>`)
     .join('');
-  $('#clip-topic').innerHTML = `<option value="">暂不加入专题</option>${topicOptions}`;
+  $('#clip-topic').innerHTML = `<option value="">不关联专题</option>${topicOptions}`;
 }
 
-/* ==================== 卡片详情抽屉 ==================== */
 async function openDetailDrawer(itemId) {
   try {
     const { item, related } = await api(`/api/items/${itemId}`);
     state.activeItem = item;
 
     $('#drawer-meta-badges').innerHTML = `
-      <span class="mini-badge">${item.type === 'github' ? 'GitHub 项目' : '文章帖子'}</span>
-      <span class="mini-badge">${escapeHtml(item.category)}${item.autoClassified ? ' · 自动归类' : ''}</span>
+      <span class="mini-badge">${escapeHtml(item.category)}</span>
     `;
     $('#drawer-pin-btn').textContent = item.pinned ? '取消置顶' : '置顶';
     $('#drawer-open-link').href = item.url;
@@ -477,11 +417,10 @@ async function openDetailDrawer(itemId) {
     if (item.type === 'github' && item.github) {
       ghBar.classList.remove('is-hidden');
       ghBar.innerHTML = `
-        <span>仓库：${escapeHtml(item.github.fullName)}</span>
-        ${item.github.language ? `<span>语言：${escapeHtml(item.github.language)}</span>` : ''}
+        ${item.github.language ? `<span>${escapeHtml(item.github.language)}</span>` : ''}
         <span>★ ${formatNumber(item.github.stars)}</span>
         <span>⑂ ${formatNumber(item.github.forks)}</span>
-        ${item.github.license ? `<span>协议：${escapeHtml(item.github.license)}</span>` : ''}
+        ${item.github.license ? `<span>${escapeHtml(item.github.license)}</span>` : ''}
       `;
     } else {
       ghBar.classList.add('is-hidden');
@@ -499,31 +438,22 @@ async function openDetailDrawer(itemId) {
     $('#drawer-tags-input').value = (item.tags || []).join(', ');
     $('#drawer-notes-input').value = item.notes || '';
 
-    // 知识专题挂载列表
-    $('#drawer-topic-links').innerHTML = state.topics.length
-      ? state.topics.map((t) => {
-          const checked = (t.linkedItemIds || []).includes(item.id);
-          return `
-            <label class="check-row">
-              <input type="checkbox" data-link-topic="${t.id}" ${checked ? 'checked' : ''}>
-              <span>${escapeHtml(t.title)}</span>
-            </label>
-          `;
-        }).join('')
-      : '<p class="empty-desc">暂无知识专题，可在「知识库」中新建。</p>';
+    $('#drawer-topic-links').innerHTML = state.topics.map((t) => {
+      const checked = (t.linkedItemIds || []).includes(item.id);
+      return `
+        <label class="check-row">
+          <input type="checkbox" data-link-topic="${t.id}" ${checked ? 'checked' : ''}>
+          <span>${escapeHtml(t.title)}</span>
+        </label>
+      `;
+    }).join('');
 
-    // 相关关联内容
-    $('#drawer-related-list').innerHTML = related.length
-      ? related.map((r) => `
-          <button type="button" class="related-item" data-jump-item="${r.id}">
-            <div>
-              <div style="font-weight:600;font-size:0.89rem;">${escapeHtml(r.title)}</div>
-              <div style="font-size:0.78rem;color:var(--ink-muted);">${escapeHtml(r.category)}${r.sharedTags.length ? ` · 共同标签：${r.sharedTags.map((t) => `#${t}`).join(' ')}` : ''}</div>
-            </div>
-            <span style="color:var(--ink-muted);">→</span>
-          </button>
-        `).join('')
-      : '<p class="empty-desc">随着你收录更多内容，系统会自动发现相关联的项目与帖子。</p>';
+    $('#drawer-related-list').innerHTML = related.map((r) => `
+      <button type="button" class="related-item" data-jump-item="${r.id}">
+        <span style="font-weight:600;font-size:0.88rem;">${escapeHtml(r.title)}</span>
+        <span style="color:var(--ink-muted);font-size:0.8rem;">${escapeHtml(r.category)} →</span>
+      </button>
+    `).join('');
 
     $('#detail-drawer').classList.remove('is-hidden');
   } catch (err) {
@@ -536,10 +466,9 @@ function closeDetailDrawer() {
   state.activeItem = null;
 }
 
-/* ==================== 专题弹窗 ==================== */
 async function openTopicModal(topic = null, isDraftNew = false) {
   const isEdit = Boolean(topic && topic.id && !isDraftNew);
-  $('#topic-modal-title').textContent = isEdit ? '编辑知识专题' : '新建知识专题';
+  $('#topic-modal-title').textContent = isEdit ? '编辑专题' : '新建专题';
   $('#topic-edit-id').value = isEdit ? topic.id : '';
   $('#topic-title-input').value = topic?.title || '';
   $('#topic-category-select').value = topic?.categoryId || state.categories[0]?.id || '';
@@ -552,16 +481,14 @@ async function openTopicModal(topic = null, isDraftNew = false) {
   $('#topic-card-picker').innerHTML = allItemsRes.items.map((it) => `
     <label class="check-row">
       <input type="checkbox" value="${it.id}" ${selectedIds.has(it.id) ? 'checked' : ''}>
-      <span><strong>${escapeHtml(it.title)}</strong> <small style="color:var(--ink-muted);">(${escapeHtml(it.category)})</small></span>
+      <span>${escapeHtml(it.title)}</span>
     </label>
   `).join('');
 
   $('#topic-modal').classList.remove('is-hidden');
 }
 
-/* ==================== 事件绑定 ==================== */
 function bindEvents() {
-  // 导航切换
   document.querySelectorAll('[data-view]').forEach((el) => {
     el.addEventListener('click', (e) => {
       e.preventDefault();
@@ -569,7 +496,6 @@ function bindEvents() {
     });
   });
 
-  // 搜索与快捷键
   let searchTimer;
   $('#search-input').addEventListener('input', (e) => {
     state.filters.q = e.target.value;
@@ -590,7 +516,6 @@ function bindEvents() {
     }
   });
 
-  // 类型筛选
   document.querySelectorAll('.seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('is-active'));
@@ -600,13 +525,11 @@ function bindEvents() {
     });
   });
 
-  // 排序
   $('#sort-select').addEventListener('change', (e) => {
     state.filters.sort = e.target.value;
     reloadItemsOnly();
   });
 
-  // 分类条点击
   $('#category-strip').addEventListener('click', (e) => {
     const chip = e.target.closest('[data-cat]');
     if (!chip) return;
@@ -615,13 +538,11 @@ function bindEvents() {
     reloadItemsOnly();
   });
 
-  // 清除标签筛选
   $('#clear-tag-filter-btn').addEventListener('click', () => {
     state.filters.tag = '';
     reloadItemsOnly();
   });
 
-  // 卡片墙点击（卡片详情 or 标签筛选）
   $('#cards-grid').addEventListener('click', (e) => {
     const tagBtn = e.target.closest('[data-tag]');
     if (tagBtn) {
@@ -631,12 +552,9 @@ function bindEvents() {
       return;
     }
     const card = e.target.closest('[data-item-id]');
-    if (card) {
-      openDetailDrawer(card.dataset.itemId);
-    }
+    if (card) openDetailDrawer(card.dataset.itemId);
   });
 
-  // 收录弹窗
   const openClipModal = () => {
     $('#clip-form').reset();
     $('#clip-modal').classList.remove('is-hidden');
@@ -651,7 +569,6 @@ function bindEvents() {
     e.preventDefault();
     const btn = $('#submit-clip-btn');
     btn.disabled = true;
-    btn.textContent = '正在解析并分类…';
     try {
       const tagsRaw = $('#clip-tags').value.trim();
       const res = await api('/api/clip', {
@@ -667,21 +584,15 @@ function bindEvents() {
         })
       });
       $('#clip-modal').classList.add('is-hidden');
-      showToast(
-        res.deduplicated
-          ? `链接已存在，已自动合并更新到「${res.item.category}」`
-          : `已自动归类至「${res.item.category}」并加入卡片墙`
-      );
+      showToast(`已归入「${res.item.category}」`);
       await loadAll();
     } catch (err) {
       showToast(err.message, true);
     } finally {
       btn.disabled = false;
-      btn.textContent = '解析并收录';
     }
   });
 
-  // 详情抽屉操作
   $('#close-drawer-btn').addEventListener('click', closeDetailDrawer);
   $('#detail-drawer').addEventListener('click', (e) => {
     if (e.target === $('#detail-drawer')) closeDetailDrawer();
@@ -695,16 +606,12 @@ function bindEvents() {
     });
     state.activeItem = updated.item;
     $('#drawer-pin-btn').textContent = updated.item.pinned ? '取消置顶' : '置顶';
-    showToast(updated.item.pinned ? '已置顶显示' : '已取消置顶');
     await loadAll();
   });
 
   $('#drawer-save-btn').addEventListener('click', async () => {
     if (!state.activeItem) return;
-    const tags = $('#drawer-tags-input').value
-      .split(/[,，]/)
-      .map((t) => t.trim())
-      .filter(Boolean);
+    const tags = $('#drawer-tags-input').value.split(/[,，]/).map((t) => t.trim()).filter(Boolean);
     await api(`/api/items/${state.activeItem.id}`, {
       method: 'PATCH',
       body: JSON.stringify({
@@ -713,17 +620,17 @@ function bindEvents() {
         notes: $('#drawer-notes-input').value
       })
     });
-    showToast('卡片与笔记已保存');
+    showToast('已保存');
     await loadAll();
     await openDetailDrawer(state.activeItem.id);
   });
 
   $('#drawer-delete-btn').addEventListener('click', async () => {
     if (!state.activeItem) return;
-    if (!confirm(`确定删除「${state.activeItem.title}」吗？`)) return;
+    if (!confirm(`删除「${state.activeItem.title}」？`)) return;
     await api(`/api/items/${state.activeItem.id}`, { method: 'DELETE' });
     closeDetailDrawer();
-    showToast('已删除该收藏卡片');
+    showToast('已删除');
     await loadAll();
   });
 
@@ -741,7 +648,6 @@ function bindEvents() {
       method: 'PATCH',
       body: JSON.stringify({ linkedItemIds: Array.from(nextIds) })
     });
-    showToast(input.checked ? `已挂载到专题「${topic.title}」` : `已从专题「${topic.title}」移除`);
     await loadAll();
   });
 
@@ -750,7 +656,6 @@ function bindEvents() {
     if (btn) openDetailDrawer(btn.dataset.jumpItem);
   });
 
-  // 知识库视图事件
   $('#view-kb').addEventListener('click', (e) => {
     const navBtn = e.target.closest('[data-kb-mode]');
     if (navBtn) {
@@ -759,10 +664,7 @@ function bindEvents() {
       return;
     }
     const openItem = e.target.closest('[data-open-item]');
-    if (openItem) {
-      openDetailDrawer(openItem.dataset.openItem);
-      return;
-    }
+    if (openItem) { openDetailDrawer(openItem.dataset.openItem); return; }
     const tagBtn = e.target.closest('[data-kb-tag]');
     if (tagBtn) {
       state.filters.tag = tagBtn.dataset.kbTag;
@@ -774,8 +676,8 @@ function bindEvents() {
   });
 
   $('#reclassify-btn').addEventListener('click', async () => {
-    const res = await api('/api/items/reclassify', { method: 'POST' });
-    showToast(`已完成全库 ${res.total} 条内容的智能重新归类`);
+    await api('/api/items/reclassify', { method: 'POST' });
+    showToast('已完成归类');
     await loadAll();
   });
 
@@ -804,29 +706,26 @@ function bindEvents() {
 
     $('#topic-modal').classList.add('is-hidden');
     state.kbSelection = { mode: 'topic', id: res.topic.id };
-    showToast(editId ? '知识专题已更新' : '新知识专题已创建');
+    showToast('已保存');
     await loadAll();
   });
 
-  // 浏览器插件模拟弹窗与凭证复制
   const updateSimPrediction = async () => {
     const url = $('#sim-url').value.trim();
     const title = $('#sim-title').value.trim();
     const notes = $('#sim-note').value.trim();
     if (!url && !title && !notes) {
-      $('#sim-predict-value').textContent = '输入链接或笔记后实时识别';
+      $('#sim-predict-value').textContent = '自动分类';
       return;
     }
     const res = await api('/api/classify-preview', {
       method: 'POST',
       body: JSON.stringify({
-        url,
-        title,
-        notes,
+        url, title, notes,
         type: url.includes('github.com/') ? 'github' : 'article'
       })
     });
-    $('#sim-predict-value').textContent = `${res.category}（标签：${res.tags.slice(0, 4).map((t) => `#${t}`).join(' ')}）`;
+    $('#sim-predict-value').textContent = `${res.category} · ${res.tags.slice(0, 3).map((t) => `#${t}`).join(' ')}`;
   };
 
   let simTimer;
@@ -850,7 +749,6 @@ function bindEvents() {
     e.preventDefault();
     const btn = $('#sim-submit-btn');
     btn.disabled = true;
-    btn.textContent = '插件推送中…';
     try {
       const res = await api('/api/clip', {
         method: 'POST',
@@ -862,41 +760,37 @@ function bindEvents() {
           source: 'extension'
         })
       });
-      showToast(`插件模拟收录成功！已自动归入「${res.item.category}」`);
+      showToast(`已归入「${res.item.category}」`);
       $('#ext-sim-form').reset();
-      $('#sim-predict-value').textContent = '已入库，可切回「卡片墙」查看';
+      $('#sim-predict-value').textContent = '自动分类';
       await loadAll();
     } catch (err) {
       showToast(err.message, true);
     } finally {
       btn.disabled = false;
-      btn.textContent = '一键收录到我的博客';
     }
   });
 
   $('#copy-endpoint-btn').addEventListener('click', async () => {
     await navigator.clipboard?.writeText($('#api-endpoint-input').value);
-    showToast('博客地址已复制');
+    showToast('已复制');
   });
 
   $('#copy-token-btn').addEventListener('click', async () => {
     await navigator.clipboard?.writeText($('#clipper-token-input').value);
-    showToast('Clipper Token 已复制');
+    showToast('已复制');
   });
 
   $('#rotate-token-btn').addEventListener('click', async () => {
-    if (!confirm('重置密钥后，需要在浏览器插件设置里填入新密钥。确定重置吗？')) return;
-    const res = await api('/api/settings', {
-      method: 'PATCH',
-      body: JSON.stringify({ rotateToken: true })
-    });
+    if (!confirm('重置 Token？')) return;
+    const res = await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ rotateToken: true }) });
     state.settings = res.settings;
     renderExtensionConfig();
-    showToast('已生成新的 Clipper Token');
+    showToast('已重置');
   });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   bindEvents();
-  loadAll().catch((err) => showToast(`初始化失败：${err.message}`, true));
+  loadAll().catch((err) => showToast(err.message, true));
 });

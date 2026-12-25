@@ -88,6 +88,14 @@ button, input, select, textarea {
   gap: 0.65rem;
 }
 
+.brand-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  object-fit: cover;
+  display: block;
+}
+
 .brand-mark {
   width: 32px;
   height: 32px;
@@ -103,6 +111,7 @@ button, input, select, textarea {
 }
 
 .brand-name {
+  margin: 0;
   font-family: var(--font-serif);
   font-weight: 700;
   font-size: 1.05rem;
@@ -657,6 +666,18 @@ button, input, select, textarea {
 }
 
 /* 知识库视图 */
+.kb-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 1rem;
+}
+
+.kb-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .kb-header,
 .ext-header {
   display: flex;

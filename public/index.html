@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>墨匣 · InkBox — 个人卡片博客与知识库</title>
-  <meta name="description" content="浏览器一键收录 GitHub 开源项目与深度文章，自动分类打标，沉淀属于自己的卡片式个人博客与结构化知识库。">
+  <title>墨匣 · InkBox</title>
+  <meta name="description" content="个人卡片博客与知识库">
+  <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
@@ -14,110 +15,88 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a href="#cards" class="brand" id="brand-link" data-view="cards">
-        <span class="brand-mark" aria-hidden="true">墨</span>
-        <span class="brand-text">
-          <span class="brand-name" id="blog-title-nav">墨匣 · InkBox</span>
-        </span>
+        <img src="/logo.png" alt="墨匣" class="brand-logo">
+        <h1 class="brand-name" id="blog-title-nav">墨匣</h1>
       </a>
 
       <nav class="main-nav" aria-label="主导航">
-        <button class="nav-tab is-active" id="nav-cards" data-view="cards" type="button">卡片墙</button>
+        <button class="nav-tab is-active" id="nav-cards" data-view="cards" type="button">卡片</button>
         <button class="nav-tab" id="nav-kb" data-view="kb" type="button">知识库</button>
-        <button class="nav-tab" id="nav-extension" data-view="extension" type="button">浏览器插件</button>
+        <button class="nav-tab" id="nav-extension" data-view="extension" type="button">插件</button>
       </nav>
 
       <div class="topbar-actions">
-        <button class="btn btn-primary" id="open-clip-modal-btn" type="button">
-          <span aria-hidden="true">+</span> 一键收录
-        </button>
+        <button class="btn btn-primary" id="open-clip-modal-btn" type="button">+ 收录</button>
       </div>
     </div>
   </header>
 
   <main class="page-shell">
-    <!-- 视图一：卡片墙（个人博客主页） -->
-    <section class="view-section is-active" id="view-cards" aria-label="个人收藏卡片墙">
-      <div class="editorial-hero">
-        <div class="hero-copy">
-          <h1 class="hero-title" id="blog-title-hero">墨匣 · InkBox</h1>
-          <p class="hero-subtitle" id="blog-subtitle-hero">浏览即沉淀 — 个人精选 GitHub 项目、技术帖子与结构化知识库</p>
-        </div>
-        <div class="hero-metrics" id="hero-metrics" aria-label="知识库概览统计"></div>
-      </div>
-
-      <div class="toolbar" role="region" aria-label="检索与筛选">
+    <!-- 视图一：卡片墙 -->
+    <section class="view-section is-active" id="view-cards" aria-label="卡片墙">
+      <div class="toolbar">
         <div class="search-box">
           <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.6"/>
             <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
           </svg>
-          <input
-            type="search"
-            id="search-input"
-            placeholder="搜索项目、文章、标签或个人笔记…（按 / 聚焦）"
-            autocomplete="off"
-          >
+          <input type="search" id="search-input" placeholder="搜索…" autocomplete="off" aria-label="搜索收藏">
         </div>
 
         <div class="toolbar-controls">
-          <div class="segmented" role="group" aria-label="按来源类型筛选">
+          <div class="segmented" role="group" aria-label="类型">
             <button type="button" class="seg-btn is-active" id="filter-type-all" data-type="all">全部</button>
-            <button type="button" class="seg-btn" id="filter-type-github" data-type="github">GitHub 项目</button>
-            <button type="button" class="seg-btn" id="filter-type-article" data-type="article">文章帖子</button>
+            <button type="button" class="seg-btn" id="filter-type-github" data-type="github">GitHub</button>
+            <button type="button" class="seg-btn" id="filter-type-article" data-type="article">文章</button>
           </div>
 
-          <select id="sort-select" class="select-control" aria-label="排序方式">
+          <select id="sort-select" class="select-control" aria-label="排序">
             <option value="pinned">置顶优先</option>
-            <option value="newest">最新收录</option>
-            <option value="stars">按 Star 排序</option>
+            <option value="newest">最新</option>
+            <option value="stars">Star</option>
           </select>
         </div>
       </div>
 
-      <div class="category-strip" id="category-strip" role="tablist" aria-label="自动分类筛选"></div>
+      <div class="category-strip" id="category-strip" role="tablist" aria-label="分类"></div>
 
       <div class="active-filter-bar is-hidden" id="active-filter-bar">
         <span id="active-filter-label"></span>
-        <button type="button" class="link-btn" id="clear-tag-filter-btn">清除筛选</button>
+        <button type="button" class="link-btn" id="clear-tag-filter-btn">清除</button>
       </div>
 
       <div class="cards-grid" id="cards-grid" aria-live="polite"></div>
 
       <div class="empty-state is-hidden" id="cards-empty">
-        <p class="empty-title">当前筛选条件下还没有收录内容</p>
-        <p class="empty-desc">试试切换分类、清空搜索词，或者点击右上角「一键收录」添加一个新的 GitHub 项目或帖子。</p>
-        <button type="button" class="btn btn-secondary" id="empty-add-btn">立即收录第一条</button>
+        <p class="empty-title">暂无内容</p>
+        <button type="button" class="btn btn-secondary" id="empty-add-btn">+ 收录</button>
       </div>
     </section>
 
-    <!-- 视图二：个人知识库 -->
-    <section class="view-section" id="view-kb" aria-label="个人知识库">
-      <div class="kb-header">
-        <div>
-          <h2 class="section-heading">个人知识库</h2>
-          <p class="section-lead">按自动分类聚合沉淀，将分散的 GitHub 项目与帖子编织成长期可复用的专题笔记。</p>
-        </div>
-        <div class="kb-header-actions">
-          <button type="button" class="btn btn-secondary" id="reclassify-btn">重新自动分类</button>
-          <a href="/api/export/markdown" class="btn btn-secondary" id="export-md-link" download="inkbox-knowledge-base.md">导出 Markdown</a>
-          <button type="button" class="btn btn-primary" id="new-topic-btn">+ 新建知识专题</button>
+    <!-- 视图二：知识库 -->
+    <section class="view-section" id="view-kb" aria-label="知识库">
+      <div class="kb-bar">
+        <div class="kb-bar-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="reclassify-btn">重新归类</button>
+          <a href="/api/export/markdown" class="btn btn-secondary btn-sm" id="export-md-link" download="inkbox-knowledge-base.md">导出 .md</a>
+          <button type="button" class="btn btn-primary btn-sm" id="new-topic-btn">+ 新建专题</button>
         </div>
       </div>
 
       <div class="kb-layout">
         <aside class="kb-sidebar" aria-label="知识目录">
           <div class="kb-sidebar-block">
-            <div class="kb-block-title">我的知识专题</div>
+            <div class="kb-block-title">专题</div>
             <div class="kb-nav-list" id="kb-topics-list"></div>
           </div>
 
           <div class="kb-sidebar-block">
-            <div class="kb-block-title">自动分类领域</div>
+            <div class="kb-block-title">领域</div>
             <div class="kb-nav-list" id="kb-categories-list"></div>
           </div>
 
           <div class="kb-sidebar-block">
-            <div class="kb-block-title">高频知识标签</div>
+            <div class="kb-block-title">标签</div>
             <div class="tag-cloud" id="kb-tag-cloud"></div>
           </div>
         </aside>
@@ -126,156 +105,123 @@
       </div>
     </section>
 
-    <!-- 视图三：浏览器一键收藏插件 -->
-    <section class="view-section" id="view-extension" aria-label="浏览器插件配置与演示">
-      <div class="ext-header">
-        <div>
-          <h2 class="section-heading">浏览器一键收藏插件</h2>
-          <p class="section-lead">在 Chrome / Edge 浏览 GitHub 仓库或任意技术帖子时，按下快捷键或点击扩展图标，即可自动解析并归档到本博客。</p>
-        </div>
-      </div>
-
+    <!-- 视图三：浏览器插件 -->
+    <section class="view-section" id="view-extension" aria-label="浏览器插件">
       <div class="ext-layout">
-        <!-- 左侧：交互式插件模拟体验器 -->
-        <div class="ext-demo-panel">
-          <div class="panel-eyebrow">实时交互体验 · 浏览器插件弹窗预览</div>
-          <div class="mock-popup">
-            <div class="mock-popup-bar">
-              <div class="mock-popup-brand">
-                <span class="mini-mark">墨</span>
-                <span>墨匣 Clipper</span>
-              </div>
-              <span class="status-dot-label">已连接当前博客</span>
+        <div class="mock-popup">
+          <div class="mock-popup-bar">
+            <div class="mock-popup-brand">
+              <img src="/logo.png" alt="" style="width:22px;height:22px;border-radius:6px;object-fit:cover;">
+              <span>Clipper</span>
+            </div>
+            <span class="status-dot-label">●</span>
+          </div>
+
+          <form id="ext-sim-form" class="mock-popup-body">
+            <div class="quick-presets">
+              <button type="button" class="preset-chip" data-url="https://github.com/ollama/ollama" data-note="本地运行开源大模型。">ollama/ollama</button>
+              <button type="button" class="preset-chip" data-url="https://github.com/oven-sh/bun" data-note="极速 JS 运行时。">oven-sh/bun</button>
+              <button type="button" class="preset-chip" data-url="https://martinfowler.com/articles/patterns-of-distributed-systems/" data-title="Patterns of Distributed Systems" data-note="分布式架构核心模式。">分布式模式</button>
             </div>
 
-            <form id="ext-sim-form" class="mock-popup-body">
-              <div class="quick-presets">
-                <span class="preset-label">快速填入示例：</span>
-                <button type="button" class="preset-chip" data-url="https://github.com/ollama/ollama" data-note="本地运行大模型的最简工具，准备结合到我的个人知识库离线检索里。">ollama/ollama</button>
-                <button type="button" class="preset-chip" data-url="https://github.com/oven-sh/bun" data-note="极速 JavaScript 运行时与包管理器。">oven-sh/bun</button>
-                <button type="button" class="preset-chip" data-url="https://martinfowler.com/articles/patterns-of-distributed-systems/" data-title="Patterns of Distributed Systems" data-desc="Martin Fowler 总结的分布式系统核心模式清单，涵盖共识算法、复制与分区设计。" data-note="非常经典的后端架构参考书级别长文。">分布式系统模式</button>
-              </div>
+            <input type="url" id="sim-url" class="text-input" placeholder="https://github.com/owner/repo" required aria-label="链接">
+            <input type="text" id="sim-title" class="text-input" placeholder="标题（自动解析）" aria-label="标题">
+            <textarea id="sim-note" class="textarea-input" rows="3" placeholder="批注…" aria-label="批注"></textarea>
 
-              <label class="field-label" for="sim-url">当前页面链接（GitHub 或文章 URL）</label>
-              <input type="url" id="sim-url" class="text-input" placeholder="https://github.com/owner/repo 或帖子链接" required>
+            <div class="preview-predict" id="sim-predict-box">
+              <span class="predict-value" id="sim-predict-value">自动分类</span>
+            </div>
 
-              <label class="field-label" for="sim-title">标题（留空将自动从网页 / GitHub 拉取）</label>
-              <input type="text" id="sim-title" class="text-input" placeholder="可选，插件会自动抓取当前标签页标题">
-
-              <label class="field-label" for="sim-note">我的想法 / 一句话批注</label>
-              <textarea id="sim-note" class="textarea-input" rows="3" placeholder="记录为什么收藏它、打算怎么用到自己的项目中…"></textarea>
-
-              <div class="preview-predict" id="sim-predict-box">
-                <span class="predict-label">自动分类预测：</span>
-                <span class="predict-value" id="sim-predict-value">输入链接或笔记后实时识别</span>
-              </div>
-
-              <button type="submit" class="btn btn-primary btn-full" id="sim-submit-btn">一键收录到我的博客</button>
-            </form>
-          </div>
+            <button type="submit" class="btn btn-primary btn-full" id="sim-submit-btn">收录到博客</button>
+          </form>
         </div>
 
-        <!-- 右侧：配置密钥与安装步骤 -->
         <div class="ext-setup-panel">
           <div class="setup-card">
-            <h3 class="setup-card-title">1. 插件连接凭证</h3>
-            <p class="setup-card-desc">在浏览器插件的「设置」页填入以下博客接口地址与个人密钥，即可授权插件一键写入你的博客。</p>
-
             <div class="cred-row">
-              <label class="field-label" for="api-endpoint-input">博客地址 (Endpoint)</label>
+              <label class="field-label" for="api-endpoint-input">Endpoint</label>
               <div class="copy-group">
                 <input type="text" id="api-endpoint-input" class="text-input mono-input" readonly>
-                <button type="button" class="btn btn-secondary" id="copy-endpoint-btn">复制</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="copy-endpoint-btn">复制</button>
               </div>
             </div>
 
-            <div class="cred-row">
-              <label class="field-label" for="clipper-token-input">个人密钥 (Clipper Token)</label>
+            <div class="cred-row" style="margin-bottom:0;">
+              <label class="field-label" for="clipper-token-input">Token</label>
               <div class="copy-group">
                 <input type="text" id="clipper-token-input" class="text-input mono-input" readonly>
-                <button type="button" class="btn btn-secondary" id="copy-token-btn">复制</button>
-                <button type="button" class="btn btn-ghost" id="rotate-token-btn">重置</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="copy-token-btn">复制</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="rotate-token-btn">重置</button>
               </div>
             </div>
           </div>
 
           <div class="setup-card">
-            <h3 class="setup-card-title">2. 在 Chrome / Edge 中加载插件</h3>
             <ol class="setup-steps">
-              <li>打开浏览器地址栏，访问 <code>chrome://extensions</code>（Edge 访问 <code>edge://extensions</code>）。</li>
-              <li>打开右上角的 <strong>「开发者模式」</strong> 开关。</li>
-              <li>点击 <strong>「加载已解压的扩展程序」</strong>，选择本项目中的 <code>extension/</code> 目录。</li>
-              <li>点击工具栏中的「墨匣 Clipper」图标，切换到设置页填入上方的博客地址与密钥，点击「测试连接」通过即可。</li>
+              <li>打开 <code>chrome://extensions</code>，开启开发者模式</li>
+              <li>加载已解压的扩展程序 → 选择 <code>extension/</code></li>
+              <li>在插件设置填入上方 Endpoint 与 Token，按 <code>Alt+Shift+S</code> 或右键收录</li>
             </ol>
-            <div class="shortcut-hint">
-              <strong>效率技巧：</strong>支持快捷键 <code>Alt + Shift + S</code> 呼出弹窗，或在任意网页选中金句后<strong>右键 →「一键收录到墨匣博客」</strong>。
-            </div>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- 弹窗：快速收录链接 -->
+  <!-- 弹窗：收录 -->
   <div class="modal-backdrop is-hidden" id="clip-modal" role="dialog" aria-modal="true" aria-labelledby="clip-modal-title">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 id="clip-modal-title">一键收录到墨匣</h2>
-        <button type="button" class="icon-close-btn" id="close-clip-modal-btn" aria-label="关闭弹窗">×</button>
+        <h2 id="clip-modal-title">收录</h2>
+        <button type="button" class="icon-close-btn" id="close-clip-modal-btn" aria-label="关闭">×</button>
       </div>
       <form id="clip-form" class="modal-form">
         <div class="form-field">
-          <label class="field-label" for="clip-url">链接地址 <span class="req">*</span></label>
-          <input type="url" id="clip-url" class="text-input" placeholder="粘贴 GitHub 仓库链接或技术文章地址" required>
+          <input type="url" id="clip-url" class="text-input" placeholder="粘贴 GitHub 或文章链接" required aria-label="链接">
         </div>
 
         <div class="form-row-2">
           <div class="form-field">
-            <label class="field-label" for="clip-category">分类方式</label>
-            <select id="clip-category" class="select-control select-full">
-              <option value="auto">智能自动分类（推荐）</option>
+            <select id="clip-category" class="select-control select-full" aria-label="分类">
+              <option value="auto">自动分类</option>
             </select>
           </div>
           <div class="form-field">
-            <label class="field-label" for="clip-topic">同步加入知识专题</label>
-            <select id="clip-topic" class="select-control select-full">
-              <option value="">暂不加入专题</option>
+            <select id="clip-topic" class="select-control select-full" aria-label="专题">
+              <option value="">不关联专题</option>
             </select>
           </div>
         </div>
 
         <div class="form-field">
-          <label class="field-label" for="clip-title">自定义标题（可选，留空自动抓取）</label>
-          <input type="text" id="clip-title" class="text-input" placeholder="自动读取仓库名或网页标题">
+          <input type="text" id="clip-title" class="text-input" placeholder="标题（留空自动抓取）" aria-label="标题">
         </div>
 
         <div class="form-field">
-          <label class="field-label" for="clip-tags">补充标签（用逗号分隔，可选）</label>
-          <input type="text" id="clip-tags" class="text-input" placeholder="例如：Agent, 值得复现, 工具链">
+          <input type="text" id="clip-tags" class="text-input" placeholder="标签，逗号分隔" aria-label="标签">
         </div>
 
         <div class="form-field">
-          <label class="field-label" for="clip-notes">个人笔记 / 收藏理由</label>
-          <textarea id="clip-notes" class="textarea-input" rows="3" placeholder="写下你的核心启发或应用场景，它会成为知识库检索的一部分…"></textarea>
+          <textarea id="clip-notes" class="textarea-input" rows="3" placeholder="批注…" aria-label="批注"></textarea>
         </div>
 
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" id="cancel-clip-btn">取消</button>
-          <button type="submit" class="btn btn-primary" id="submit-clip-btn">解析并收录</button>
+          <button type="submit" class="btn btn-primary" id="submit-clip-btn">保存</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 抽屉：卡片详情与知识关联 -->
+  <!-- 抽屉：卡片详情 -->
   <div class="drawer-backdrop is-hidden" id="detail-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
     <div class="drawer-panel">
       <div class="drawer-head">
         <div class="drawer-head-meta" id="drawer-meta-badges"></div>
         <div class="drawer-head-actions">
           <button type="button" class="btn btn-ghost btn-sm" id="drawer-pin-btn">置顶</button>
-          <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" id="drawer-open-link">打开原网页 ↗</a>
-          <button type="button" class="icon-close-btn" id="close-drawer-btn" aria-label="关闭详情">×</button>
+          <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" id="drawer-open-link">原文 ↗</a>
+          <button type="button" class="icon-close-btn" id="close-drawer-btn" aria-label="关闭">×</button>
         </div>
       </div>
 
@@ -288,83 +234,74 @@
         <div class="drawer-section">
           <div class="form-row-2">
             <div class="form-field">
-              <label class="field-label" for="drawer-category-select">所属分类</label>
-              <select id="drawer-category-select" class="select-control select-full"></select>
+              <select id="drawer-category-select" class="select-control select-full" aria-label="分类"></select>
             </div>
             <div class="form-field">
-              <label class="field-label" for="drawer-tags-input">标签（逗号分隔）</label>
-              <input type="text" id="drawer-tags-input" class="text-input">
+              <input type="text" id="drawer-tags-input" class="text-input" placeholder="标签" aria-label="标签">
             </div>
           </div>
 
           <div class="form-field">
-            <label class="field-label" for="drawer-notes-input">我的思考与批注</label>
-            <textarea id="drawer-notes-input" class="textarea-input" rows="5" placeholder="记录阅读心得、踩坑笔记或可借鉴的设计…"></textarea>
+            <textarea id="drawer-notes-input" class="textarea-input" rows="5" placeholder="笔记…" aria-label="笔记"></textarea>
           </div>
 
           <div class="drawer-save-row">
-            <button type="button" class="btn btn-danger-ghost btn-sm" id="drawer-delete-btn">删除此卡片</button>
-            <button type="button" class="btn btn-primary btn-sm" id="drawer-save-btn">保存修改</button>
+            <button type="button" class="btn btn-danger-ghost btn-sm" id="drawer-delete-btn">删除</button>
+            <button type="button" class="btn btn-primary btn-sm" id="drawer-save-btn">保存</button>
           </div>
         </div>
 
         <div class="drawer-section">
-          <h3 class="drawer-subhead">挂载到知识专题</h3>
+          <div class="kb-block-title">专题</div>
           <div class="topic-check-list" id="drawer-topic-links"></div>
         </div>
 
         <div class="drawer-section">
-          <h3 class="drawer-subhead">知识库自动关联内容</h3>
+          <div class="kb-block-title">相关</div>
           <div class="related-list" id="drawer-related-list"></div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- 弹窗：新建/编辑知识专题 -->
+  <!-- 弹窗：专题 -->
   <div class="modal-backdrop is-hidden" id="topic-modal" role="dialog" aria-modal="true" aria-labelledby="topic-modal-title">
     <div class="modal-card modal-wide">
       <div class="modal-head">
-        <h2 id="topic-modal-title">新建知识专题</h2>
-        <button type="button" class="icon-close-btn" id="close-topic-modal-btn" aria-label="关闭弹窗">×</button>
+        <h2 id="topic-modal-title">专题</h2>
+        <button type="button" class="icon-close-btn" id="close-topic-modal-btn" aria-label="关闭">×</button>
       </div>
       <form id="topic-form" class="modal-form">
         <input type="hidden" id="topic-edit-id">
         <div class="form-row-2">
           <div class="form-field">
-            <label class="field-label" for="topic-title-input">专题标题 <span class="req">*</span></label>
-            <input type="text" id="topic-title-input" class="text-input" placeholder="例如：AI Agent 工程架构体系" required>
+            <input type="text" id="topic-title-input" class="text-input" placeholder="专题标题" required aria-label="专题标题">
           </div>
           <div class="form-field">
-            <label class="field-label" for="topic-category-select">关联分类</label>
-            <select id="topic-category-select" class="select-control select-full"></select>
+            <select id="topic-category-select" class="select-control select-full" aria-label="领域"></select>
           </div>
         </div>
 
         <div class="form-field">
-          <label class="field-label" for="topic-summary-input">专题导语</label>
-          <input type="text" id="topic-summary-input" class="text-input" placeholder="一句话概括这个知识专题要解决什么问题">
+          <input type="text" id="topic-summary-input" class="text-input" placeholder="摘要" aria-label="摘要">
         </div>
 
         <div class="form-field">
-          <label class="field-label" for="topic-content-input">知识笔记正文（支持 Markdown：## 标题、- 列表、**加粗**、`代码`）</label>
-          <textarea id="topic-content-input" class="textarea-input mono-textarea" rows="8" placeholder="## 核心脉络&#10;- 要点一&#10;- 要点二"></textarea>
+          <textarea id="topic-content-input" class="textarea-input mono-textarea" rows="8" placeholder="Markdown 笔记…" aria-label="正文"></textarea>
         </div>
 
         <div class="form-field">
-          <span class="field-label">关联已收藏的卡片</span>
           <div class="card-picker-list" id="topic-card-picker"></div>
         </div>
 
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" id="cancel-topic-btn">取消</button>
-          <button type="submit" class="btn btn-primary" id="save-topic-btn">保存专题</button>
+          <button type="submit" class="btn btn-primary" id="save-topic-btn">保存</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 轻提示 Toast -->
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
   <script src="/app.js"></script>
