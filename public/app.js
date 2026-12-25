@@ -275,7 +275,7 @@ function renderCards() {
     const summaryText = item.description || item.notes || '';
 
     const coverHtml = item.image
-      ? `<img class="discover-image" src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" loading="lazy" data-fallback-poster="${item.id}">`
+      ? `<img class="discover-image" src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" loading="lazy" referrerpolicy="no-referrer" data-fallback-poster="${item.id}">`
       : renderPosterMarkup(item);
 
     const footerRight = isGitHub && item.github?.stars
@@ -292,7 +292,7 @@ function renderCards() {
         <div class="discover-body">
           <div class="discover-title-row">
             ${avatarSrc
-              ? `<img class="owner-avatar" src="${escapeHtml(avatarSrc)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+              ? `<img class="owner-avatar" src="${escapeHtml(avatarSrc)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
               : `<span class="owner-avatar-fallback">${avatarInitial}</span>`}
             <a class="discover-title-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>
             ${extSvg}
@@ -363,7 +363,7 @@ function renderAdminItemsTable() {
       .map((c) => `<option value="${c.id}" ${c.id === item.categoryId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`)
       .join('');
     const thumb = item.image
-      ? `<img class="admin-thumb" src="${escapeHtml(item.image)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+      ? `<img class="admin-thumb" src="${escapeHtml(item.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
       : `<div class="admin-thumb-placeholder">${item.type === 'github' ? 'GH' : '文'}</div>`;
     const metaLabel = item.type === 'github'
       ? `GitHub${item.github?.stars ? ` · ★${formatNumber(item.github.stars)}` : ''}`
@@ -585,7 +585,7 @@ function renderKnowledgeBase() {
 
 function renderCompactCard(item) {
   const thumb = item.image
-    ? `<img src="${escapeHtml(item.image)}" alt="" loading="lazy">`
+    ? `<img src="${escapeHtml(item.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
     : renderPosterMarkup(item);
   return `
     <div class="compact-card" data-open-detail="${item.id}" tabindex="0">
