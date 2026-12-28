@@ -4,6 +4,7 @@ const path = require('path');
 const store = require('./lib/store');
 const { classifyItem, findRelatedItems } = require('./lib/classifier');
 const { enrichClipPayload } = require('./lib/extractor');
+const { searchGitHubRepos, getRadarRepoCover } = require('./lib/radar');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 8080;
@@ -101,6 +102,44 @@ app.delete('/api/categories/:id', async (req, res) => {
     res.json(result);
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+/* ==================== 开源雷达（GitHub 发现） ==================== */
+app.get('/api/radar/search', async (req, res) => {
+  try {
+    const [radar, savedItems] = await Promise.all([
+      searchGitHubRepos({
+        q: req.query.q || '',
+        preset: req.query.preset || 'trending',
+        sort: req.query.sort || 'stars',
+        page: req.query.page || 1
+      }),
+      store.listItems()
+    ]);
+
+    const savedUrls = new Set(savedItems.map((i) => String(i.url || '').toLowerCase().replace(/\/+$/, '')));
+    const items = radar.items.map((repo) => ({
+      ...repo,
+      alreadySaved: savedUrls.has(String(repo.url || '').toLowerCase().replace(/\/+$/, ''))
+    }));
+
+    res.json({ ...radar, items });
+  } catch (err) {
+    res.status(502).json({ error: err.message || 'GitHub 搜索失败，请稍后重试' });
+  }
+});
+
+app.get('/api/radar/cover', async (req, res) => {
+  try {
+    const image = await getRadarRepoCover(
+      String(req.query.owner || ''),
+      String(req.query.repo || ''),
+      String(req.query.branch || 'main')
+    );
+    res.json({ image });
+  } catch {
+    res.json({ image: '' });
   }
 });
 

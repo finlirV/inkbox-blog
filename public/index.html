@@ -41,6 +41,13 @@
             <span class="nav-label">置顶精选</span>
           </button>
 
+          <button type="button" class="nav-pill" id="nav-radar" data-view="radar">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.2-6.2"/>
+            </svg>
+            <span class="nav-label">开源雷达</span>
+          </button>
+
           <button type="button" class="nav-pill" id="nav-kb" data-view="kb">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
               <path d="M4 5.5A2.5 2.5 0 016.5 3H20v18H6.5A2.5 2.5 0 014 18.5v-13z"/><path d="M4 18.5A2.5 2.5 0 016.5 16H20"/>
@@ -112,6 +119,38 @@
             <div class="empty-state is-hidden" id="cards-empty">
               <p class="empty-title">暂无内容</p>
               <button type="button" class="cta-pill inline-cta" id="empty-add-btn">+ 收录</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 视图：开源雷达（逛 GitHub 开源好物并一键收入博客） -->
+        <section class="view-section" id="view-radar" aria-label="开源雷达">
+          <div class="radar-topbar">
+            <div class="feed-categories" id="radar-preset-strip" role="tablist" aria-label="发现方向">
+              <button type="button" class="cat-pill is-active" data-radar-preset="trending">近期飙升</button>
+              <button type="button" class="cat-pill" data-radar-preset="ai">AI Agent</button>
+              <button type="button" class="cat-pill" data-radar-preset="frontend">前端 / UI</button>
+              <button type="button" class="cat-pill" data-radar-preset="tools">效率神器</button>
+              <button type="button" class="cat-pill" data-radar-preset="hardware">硬件 / 机器人</button>
+              <button type="button" class="cat-pill" data-radar-preset="top">全站高星</button>
+            </div>
+            <form id="radar-search-form" class="radar-search-group">
+              <input type="search" id="radar-search-input" class="text-input radar-search-input" placeholder="搜 GitHub 仓库…" aria-label="搜索 GitHub 项目">
+              <button type="submit" class="pill-btn">搜索</button>
+            </form>
+          </div>
+
+          <div class="discover-wall">
+            <div class="discover-grid" id="radar-grid" aria-live="polite"></div>
+
+            <div class="empty-state is-hidden" id="radar-status-box">
+              <p class="empty-title" id="radar-status-text">加载中…</p>
+            </div>
+
+            <div class="radar-pager is-hidden" id="radar-pager">
+              <button type="button" class="pill-btn" id="radar-prev-btn">上一页</button>
+              <span class="radar-page-num" id="radar-page-num">1</span>
+              <button type="button" class="pill-btn" id="radar-next-btn">下一页</button>
             </div>
           </div>
         </section>

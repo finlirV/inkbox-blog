@@ -1592,6 +1592,101 @@ button, input, select, textarea {
   transform: scale(1.1);
 }
 
+/* ==================== 开源雷达 ==================== */
+.radar-topbar {
+  padding: 12px 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
+}
+
+.radar-search-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.radar-search-input {
+  width: 220px;
+  height: 36px;
+  border-radius: 999px;
+  padding: 0 14px;
+}
+
+.radar-clip-row {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.radar-clip-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.radar-cat-select {
+  height: 28px;
+  max-width: 124px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--fill);
+  color: var(--ink-75);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.radar-save-btn {
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--ink-inv);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+.radar-save-btn:hover:not(:disabled) {
+  opacity: 0.86;
+}
+
+.radar-save-btn.is-saved {
+  background: var(--fill);
+  color: var(--ink-60);
+  cursor: default;
+}
+
+.radar-pager {
+  margin-top: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.radar-page-num {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-60);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Toast */
 .toast-container {
   position: fixed;

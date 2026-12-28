@@ -24,6 +24,16 @@ const state = {
     mode: 'topic',
     id: null
   },
+  radar: {
+    preset: 'trending',
+    q: '',
+    page: 1,
+    items: [],
+    hasNext: false,
+    loaded: false,
+    loading: false,
+    coverMap: {}
+  },
   activeItem: null,
   lightboxItemId: null
 };
@@ -206,13 +216,156 @@ function switchView(viewName) {
 
   $('#categories-topbar').classList.toggle('is-hidden', !isFeed);
   $('#view-explore').classList.toggle('is-active', isFeed);
+  $('#view-radar').classList.toggle('is-active', viewName === 'radar');
   $('#view-kb').classList.toggle('is-active', viewName === 'kb');
   $('#view-extension').classList.toggle('is-active', viewName === 'extension');
   $('#view-admin').classList.toggle('is-active', viewName === 'admin');
 
   if (isFeed) reloadItemsOnly();
   if (viewName === 'admin') renderAdmin();
+  if (viewName === 'radar' && !state.radar.loaded) loadRadar();
   $('#feed-scroll').scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ==================== 开源雷达（GitHub 发现） ==================== */
+async function loadRadar() {
+  if (state.radar.loading) return;
+  state.radar.loading = true;
+  const grid = $('#radar-grid');
+  const statusBox = $('#radar-status-box');
+  const statusText = $('#radar-status-text');
+  const pager = $('#radar-pager');
+
+  grid.innerHTML = '';
+  pager.classList.add('is-hidden');
+  statusBox.classList.remove('is-hidden');
+  statusText.textContent = '正在发现 GitHub 开源项目…';
+
+  try {
+    const params = new URLSearchParams({
+      preset: state.radar.preset,
+      page: String(state.radar.page)
+    });
+    if (state.radar.q.trim()) params.set('q', state.radar.q.trim());
+
+    const data = await api(`/api/radar/search?${params.toString()}`);
+    state.radar.items = data.items || [];
+    state.radar.hasNext = Boolean(data.hasNext);
+    state.radar.loaded = true;
+
+    renderRadar();
+    hydrateRadarCovers(state.radar.items);
+  } catch (err) {
+    statusBox.classList.remove('is-hidden');
+    statusText.textContent = err.message || '加载失败';
+  } finally {
+    state.radar.loading = false;
+  }
+}
+
+function renderRadar() {
+  const grid = $('#radar-grid');
+  const statusBox = $('#radar-status-box');
+  const pager = $('#radar-pager');
+
+  document.querySelectorAll('[data-radar-preset]').forEach((btn) => {
+    btn.classList.toggle('is-active', !state.radar.q.trim() && btn.dataset.radarPreset === state.radar.preset);
+  });
+
+  if (!state.radar.items.length) {
+    grid.innerHTML = '';
+    statusBox.classList.remove('is-hidden');
+    $('#radar-status-text').textContent = '没有找到匹配项目';
+    pager.classList.add('is-hidden');
+    return;
+  }
+
+  statusBox.classList.add('is-hidden');
+  pager.classList.remove('is-hidden');
+  $('#radar-page-num').textContent = `第 ${state.radar.page} 页`;
+  $('#radar-prev-btn').disabled = state.radar.page <= 1;
+  $('#radar-next-btn').disabled = !state.radar.hasNext;
+
+  const starSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 2.7l2.9 5.88 6.5.94-4.7 4.58 1.11 6.47L12 17.52l-5.81 3.05 1.11-6.47-4.7-4.58 6.5-.94L12 2.7z"/></svg>`;
+  const extSvg = `<svg class="ext-link-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5h6.5V10M12.5 3.5L5.5 10.5"/></svg>`;
+  const catOpts = `<option value="auto">自动分类</option>` +
+    state.categories.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+
+  grid.innerHTML = state.radar.items.map((repo) => {
+    const cachedCover = state.radar.coverMap[repo.fullName];
+    const coverHtml = cachedCover
+      ? `<img class="discover-image" src="${escapeHtml(cachedCover)}" alt="${escapeHtml(repo.fullName)}" loading="lazy" referrerpolicy="no-referrer">`
+      : `<div class="discover-poster">
+           <span class="poster-domain">${escapeHtml(repo.owner)}</span>
+           <div class="poster-title">${escapeHtml(repo.repo)}</div>
+           <div class="poster-tags">${(repo.topics || []).slice(0, 3).map((t) => `<span class="poster-tag">#${escapeHtml(t)}</span>`).join('')}</div>
+         </div>`;
+
+    return `
+      <article class="discover-card" data-radar-repo="${escapeHtml(repo.fullName)}">
+        <div class="discover-media" data-radar-media="${escapeHtml(repo.fullName)}">
+          ${coverHtml}
+          <span class="media-badge">${escapeHtml(repo.language || 'GitHub')}</span>
+        </div>
+
+        <div class="discover-body">
+          <div class="discover-title-row">
+            <img class="owner-avatar" src="${escapeHtml(repo.avatarUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">
+            <a class="discover-title-link" href="${escapeHtml(repo.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(repo.fullName)}</a>
+            ${extSvg}
+          </div>
+
+          <p class="discover-summary">${escapeHtml(repo.description || repo.fullName)}</p>
+
+          <div class="radar-clip-row">
+            <div class="radar-clip-controls">
+              <select class="radar-cat-select" data-radar-cat="${escapeHtml(repo.fullName)}" aria-label="选择收录类别">${catOpts}</select>
+              <button type="button" class="radar-save-btn${repo.alreadySaved ? ' is-saved' : ''}" data-radar-save="${escapeHtml(repo.fullName)}" ${repo.alreadySaved ? 'disabled' : ''}>${repo.alreadySaved ? '已收录 ✓' : '+ 收录'}</button>
+            </div>
+            <span class="discover-stars">${starSvg}<span>${formatNumber(repo.stars)}</span></span>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+async function hydrateRadarCovers(repos = []) {
+  const queue = repos.filter((r) => state.radar.coverMap[r.fullName] === undefined);
+  const concurrency = 4;
+
+  async function worker() {
+    while (queue.length) {
+      const repo = queue.shift();
+      if (!repo) break;
+      try {
+        const res = await api(
+          `/api/radar/cover?owner=${encodeURIComponent(repo.owner)}&repo=${encodeURIComponent(repo.repo)}&branch=${encodeURIComponent(repo.defaultBranch || 'main')}`
+        );
+        const imgUrl = res.image || '';
+        state.radar.coverMap[repo.fullName] = imgUrl;
+        if (imgUrl && state.view === 'radar') {
+          const mediaEl = document.querySelector(`[data-radar-media="${CSS.escape(repo.fullName)}"]`);
+          if (mediaEl) {
+            const img = document.createElement('img');
+            img.className = 'discover-image';
+            img.src = imgUrl;
+            img.alt = repo.fullName;
+            img.loading = 'lazy';
+            img.referrerPolicy = 'no-referrer';
+            img.addEventListener('load', () => {
+              const poster = mediaEl.querySelector('.discover-poster');
+              if (poster) poster.replaceWith(img);
+            }, { once: true });
+          }
+        }
+      } catch {
+        state.radar.coverMap[repo.fullName] = '';
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker));
 }
 
 /* ==================== 渲染：顶部胶囊分类条 ==================== */
@@ -497,6 +650,7 @@ function openLightbox(itemId) {
   $('#lightbox-title').textContent = item.title;
   $('#lightbox-summary').textContent = item.notes || item.description || '';
   $('#lightbox-open-link').href = item.url;
+  $('#lightbox-detail-btn').classList.remove('is-hidden');
   $('#cover-lightbox').classList.remove('is-hidden');
 }
 
@@ -1260,6 +1414,107 @@ function bindEvents() {
     state.settings = res.settings;
     renderExtensionConfig();
     showToast('已重置');
+  });
+
+  // 开源雷达事件
+  $('#radar-preset-strip').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-radar-preset]');
+    if (!btn) return;
+    state.radar.preset = btn.dataset.radarPreset;
+    state.radar.q = '';
+    state.radar.page = 1;
+    $('#radar-search-input').value = '';
+    loadRadar();
+  });
+
+  $('#radar-search-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.radar.q = $('#radar-search-input').value.trim();
+    state.radar.page = 1;
+    loadRadar();
+  });
+
+  $('#radar-prev-btn').addEventListener('click', () => {
+    if (state.radar.page <= 1) return;
+    state.radar.page -= 1;
+    loadRadar();
+    $('#feed-scroll').scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  $('#radar-next-btn').addEventListener('click', () => {
+    if (!state.radar.hasNext) return;
+    state.radar.page += 1;
+    loadRadar();
+    $('#feed-scroll').scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  $('#radar-grid').addEventListener('click', async (e) => {
+    const saveBtn = e.target.closest('[data-radar-save]');
+    if (saveBtn) {
+      const fullName = saveBtn.dataset.radarSave;
+      const repo = state.radar.items.find((r) => r.fullName === fullName);
+      if (!repo || repo.alreadySaved) return;
+
+      const cardEl = saveBtn.closest('[data-radar-repo]');
+      const catSelect = cardEl?.querySelector('[data-radar-cat]');
+      const categoryId = catSelect ? catSelect.value : 'auto';
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = '收录中…';
+      try {
+        const res = await api('/api/clip', {
+          method: 'POST',
+          body: JSON.stringify({
+            url: repo.url,
+            title: repo.fullName,
+            description: repo.description,
+            image: state.radar.coverMap[repo.fullName] || '',
+            categoryId,
+            github: {
+              owner: repo.owner,
+              repo: repo.repo,
+              fullName: repo.fullName,
+              stars: repo.stars,
+              forks: repo.forks,
+              language: repo.language,
+              topics: repo.topics,
+              license: repo.license,
+              avatarUrl: repo.avatarUrl
+            },
+            source: 'web'
+          })
+        });
+        repo.alreadySaved = true;
+        saveBtn.classList.add('is-saved');
+        saveBtn.textContent = '已收录 ✓';
+        showToast(`已收录至「${res.item.category}」`);
+        await loadAll();
+      } catch (err) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '+ 收录';
+        showToast(err.message, true);
+      }
+      return;
+    }
+
+    const media = e.target.closest('[data-radar-media]');
+    if (media) {
+      const fullName = media.dataset.radarMedia;
+      const repo = state.radar.items.find((r) => r.fullName === fullName);
+      const cover = state.radar.coverMap[fullName];
+      if (repo && cover) {
+        state.lightboxItemId = null;
+        $('#lightbox-img').src = cover;
+        $('#lightbox-img').alt = repo.fullName;
+        $('#lightbox-title').textContent = repo.fullName;
+        $('#lightbox-summary').textContent = repo.description || '';
+        $('#lightbox-open-link').href = repo.url;
+        $('#lightbox-detail-btn').classList.add('is-hidden');
+        $('#cover-lightbox').classList.remove('is-hidden');
+      } else if (repo) {
+        window.open(repo.url, '_blank', 'noopener,noreferrer');
+      }
+    }
   });
 }
 
