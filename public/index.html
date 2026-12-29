@@ -155,19 +155,24 @@
           </div>
         </section>
 
-        <!-- 视图：知识库 -->
+        <!-- 视图：知识库 & UP主专栏 -->
         <section class="view-section" id="view-kb" aria-label="知识库">
           <div class="inner-wall">
             <div class="kb-bar">
               <div class="kb-bar-actions">
                 <button type="button" class="pill-btn" id="reclassify-btn">重新归类</button>
                 <a href="/api/export/markdown" class="pill-btn" id="export-md-link" download="inkbox-knowledge-base.md">导出 .md</a>
+                <button type="button" class="pill-btn" id="open-video-col-btn">▶ 视频转栏目</button>
                 <button type="button" class="cta-pill inline-cta" id="new-topic-btn">+ 新建专题</button>
               </div>
             </div>
 
             <div class="kb-layout">
               <div class="kb-sidebar">
+                <div class="kb-group" id="kb-video-cols-group">
+                  <div class="kb-group-title">UP主推荐栏目</div>
+                  <div class="kb-nav-list" id="kb-video-cols-list"></div>
+                </div>
                 <div class="kb-group">
                   <div class="kb-group-title">专题</div>
                   <div class="kb-nav-list" id="kb-topics-list"></div>
@@ -260,6 +265,7 @@
               </div>
 
               <div class="admin-topbar-actions">
+                <button type="button" class="pill-btn" id="admin-import-top50-btn">导入 2026 Top50</button>
                 <button type="button" class="pill-btn" id="admin-refresh-meta-btn">刷新封面与中文</button>
                 <button type="button" class="pill-btn is-hidden" id="admin-reclassify-btn">按规则重分类</button>
                 <button type="button" class="cta-pill inline-cta" id="admin-add-item-btn">+ 新增内容</button>
@@ -602,6 +608,59 @@
           <button type="submit" class="cta-pill inline-cta" style="background:var(--danger);color:#fff;">确认删除</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- 弹窗：视频链接生成《UP主本期推荐》栏目 -->
+  <div class="modal-backdrop is-hidden" id="video-column-modal" role="dialog" aria-modal="true" aria-labelledby="vc-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2 id="vc-modal-title">▶ 视频链接生成推荐栏目</h2>
+        <button type="button" class="icon-close-btn" id="close-vc-modal-btn" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-form">
+        <div class="form-field">
+          <label class="field-label" for="vc-url-input">视频或盘点文章链接（支持 B 站 / YouTube / b23.tv）</label>
+          <div class="copy-group">
+            <input type="url" id="vc-url-input" class="text-input" placeholder="https://www.bilibili.com/video/BV...">
+            <button type="button" class="cta-pill inline-cta" id="vc-parse-btn">解析链接</button>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label class="field-label" for="vc-extra-text">补充粘贴置顶评论 / 简介文本（可选，自动提取其中的 GitHub 链接）</label>
+          <textarea id="vc-extra-text" class="textarea-input" rows="3" placeholder="若 UP 主把项目链接放在置顶评论区，直接复制粘贴到这里再点解析…"></textarea>
+        </div>
+
+        <div class="vc-hint is-hidden" id="vc-hint-box"></div>
+
+        <form id="vc-create-form" class="vc-result-area is-hidden">
+          <div class="vc-meta-card" id="vc-meta-card"></div>
+
+          <div class="form-row-2" style="margin-top:12px;">
+            <div class="form-field">
+              <label class="field-label" for="vc-col-title">栏目名称</label>
+              <input type="text" id="vc-col-title" class="text-input" required>
+            </div>
+            <div class="form-field">
+              <label class="field-label" for="vc-cat-select">归入类别</label>
+              <select id="vc-cat-select" class="select-control">
+                <option value="auto">智能自动分类</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <div class="field-label" id="vc-repos-label">识别到的 GitHub 项目</div>
+            <div class="card-picker-list" id="vc-repos-list"></div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="pill-btn" id="cancel-vc-btn">取消</button>
+            <button type="submit" class="cta-pill inline-cta" id="vc-submit-btn">批量抓取封面并生成栏目</button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 

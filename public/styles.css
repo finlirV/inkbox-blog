@@ -1687,6 +1687,81 @@ button, input, select, textarea {
   font-variant-numeric: tabular-nums;
 }
 
+/* ==================== UP 主视频栏目 ==================== */
+.vc-hint {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--ink-75);
+  font-size: 12.5px;
+  margin-bottom: 12px;
+}
+
+.vc-meta-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.vc-meta-cover {
+  width: 112px;
+  height: 68px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.vc-meta-info {
+  min-width: 0;
+}
+
+.vc-meta-author {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-60);
+}
+
+.vc-meta-vtitle {
+  font-size: 14px;
+  font-weight: 700;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-video-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--fill);
+  margin-bottom: 18px;
+}
+
+.kb-video-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.kb-video-thumb {
+  width: 96px;
+  height: 58px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
 /* Toast */
 .toast-container {
   position: fixed;

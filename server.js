@@ -1,10 +1,12 @@
 const express = require('express');
 const cors = require('cors');
+const fs = require('fs');
 const path = require('path');
 const store = require('./lib/store');
 const { classifyItem, findRelatedItems } = require('./lib/classifier');
 const { enrichClipPayload } = require('./lib/extractor');
 const { searchGitHubRepos, getRadarRepoCover } = require('./lib/radar');
+const { previewVideoColumn, extractGitHubReposFromText } = require('./lib/video-column');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 8080;
@@ -343,6 +345,140 @@ app.delete('/api/topics/:id', async (req, res) => {
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+/* ==================== 预设合集一键导入（如 2026 GitHub Top 50） ==================== */
+app.post('/api/presets/import/:presetId', async (req, res) => {
+  try {
+    const presetId = String(req.params.presetId || '').replace(/[^a-z0-9_-]/gi, '');
+    const presetFile = path.join(__dirname, 'presets', `${presetId}.json`);
+    if (!fs.existsSync(presetFile)) {
+      return res.status(404).json({ error: '未找到该预设合集' });
+    }
+    const preset = JSON.parse(fs.readFileSync(presetFile, 'utf8'));
+    const result = await store.importPresetPack(preset);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/* ==================== UP 主视频推荐栏目 ==================== */
+app.post('/api/video-column/preview', async (req, res) => {
+  try {
+    const data = await previewVideoColumn({
+      url: req.body?.url || '',
+      extraText: req.body?.extraText || ''
+    });
+    res.json(data);
+  } catch (err) {
+    res.status(400).json({ error: err.message || '视频链接解析失败' });
+  }
+});
+
+app.post('/api/video-column/create', async (req, res) => {
+  try {
+    const categories = await store.listCategories();
+    const author = String(req.body?.author || 'UP 主').trim();
+    const videoUrl = String(req.body?.videoUrl || '').trim();
+    const videoTitle = String(req.body?.videoTitle || '').trim();
+    const videoCover = String(req.body?.videoCover || '').trim();
+    const columnTitle = String(req.body?.columnTitle || `《${author} 本期推荐》`).trim();
+    const forceCategoryId = req.body?.categoryId && req.body.categoryId !== 'auto' ? req.body.categoryId : null;
+
+    let rawRepos = Array.isArray(req.body?.repos) ? req.body.repos : [];
+    if (typeof req.body?.extraReposText === 'string' && req.body.extraReposText.trim()) {
+      const extra = extractGitHubReposFromText(req.body.extraReposText).map((r) => r.url);
+      rawRepos = [...rawRepos, ...extra];
+    }
+
+    const uniqueUrls = Array.from(
+      new Set(
+        rawRepos
+          .map((r) => (typeof r === 'string' ? r : r?.url || ''))
+          .map((u) => u.trim())
+          .filter(Boolean)
+      )
+    ).slice(0, 50);
+
+    if (!uniqueUrls.length) {
+      return res.status(400).json({ error: '请至少保留一个 GitHub 项目链接' });
+    }
+
+    const linkedItemIds = [];
+    const savedItems = [];
+
+    // 并发 4 个批量抓取主封面 + 中文翻译 + 自动归类
+    const queue = [...uniqueUrls];
+    async function worker() {
+      while (queue.length) {
+        const repoUrl = queue.shift();
+        if (!repoUrl) break;
+        try {
+          const enriched = await enrichClipPayload({
+            url: repoUrl,
+            notes: `收录自 ${columnTitle}${videoUrl ? `\n原视频：${videoUrl}` : ''}`
+          });
+          const cls = classifyItem(enriched, categories);
+          const chosenCat = forceCategoryId
+            ? (categories.find((c) => c.id === forceCategoryId) || cls)
+            : cls;
+
+          const { item } = await store.createOrUpdateByUrl({
+            ...enriched,
+            categoryId: chosenCat.id || chosenCat.categoryId,
+            category: chosenCat.name || chosenCat.category,
+            tags: Array.from(new Set([...(cls.tags || []), author])).slice(0, 8),
+            confidence: cls.confidence,
+            autoClassified: !forceCategoryId,
+            source: 'video-column'
+          });
+          linkedItemIds.push(item.id);
+          savedItems.push(item);
+        } catch {
+          // 单个无效链接不阻断整个栏目创建
+        }
+      }
+    }
+
+    await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
+
+    if (!linkedItemIds.length) {
+      return res.status(400).json({ error: '未能成功解析其中的任何 GitHub 项目' });
+    }
+
+    const primaryCatId = savedItems[0]?.categoryId || categories[0]?.id;
+    const summary = videoTitle
+      ? `来自 ${author} 的视频《${videoTitle}》，共收录 ${linkedItemIds.length} 个推荐开源项目。`
+      : `${author} 本期视频推荐合集，共收录 ${linkedItemIds.length} 个开源项目。`;
+    const content = [
+      videoUrl ? `## 原视频\n- **UP 主**：${author}\n- **链接**：${videoUrl}` : `## UP 主\n- ${author}`,
+      '',
+      '## 本期推荐清单',
+      ...savedItems.map((it, i) => `${i + 1}. **${it.title}**：${it.description}`)
+    ].join('\n');
+
+    const topic = await store.createTopic({
+      title: columnTitle,
+      categoryId: primaryCatId,
+      kind: 'video-column',
+      author,
+      videoUrl,
+      videoCover,
+      videoTitle,
+      summary,
+      content,
+      linkedItemIds
+    });
+
+    res.status(201).json({
+      topic,
+      importedCount: linkedItemIds.length,
+      items: savedItems
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message || '创建视频推荐栏目失败' });
   }
 });
 

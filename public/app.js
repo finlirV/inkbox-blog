@@ -484,6 +484,7 @@ function switchAdminTab(tab) {
   $('#admin-panel-categories').classList.toggle('is-hidden', isItems);
   $('#admin-add-item-btn').classList.toggle('is-hidden', !isItems);
   $('#admin-refresh-meta-btn').classList.toggle('is-hidden', !isItems);
+  $('#admin-import-top50-btn').classList.toggle('is-hidden', !isItems);
   $('#admin-add-cat-btn').classList.toggle('is-hidden', isItems);
   $('#admin-reclassify-btn').classList.toggle('is-hidden', isItems);
 }
@@ -659,11 +660,22 @@ function closeLightbox() {
   state.lightboxItemId = null;
 }
 
-/* ==================== 知识库 ==================== */
+/* ==================== 知识库 & UP主推荐栏目 ==================== */
 function renderKnowledgeBase() {
   if (!state.overview) return;
 
-  $('#kb-topics-list').innerHTML = state.topics.map((t) => `
+  const videoColumns = state.topics.filter((t) => t.kind === 'video-column');
+  const normalTopics = state.topics.filter((t) => t.kind !== 'video-column');
+
+  $('#kb-video-cols-group').classList.toggle('is-hidden', videoColumns.length === 0);
+  $('#kb-video-cols-list').innerHTML = videoColumns.map((t) => `
+    <button type="button" class="kb-nav-item${state.kbSelection.mode === 'topic' && state.kbSelection.id === t.id ? ' is-active' : ''}" data-kb-mode="topic" data-kb-id="${t.id}">
+      <span class="kb-nav-title">▶ ${escapeHtml(t.title)}</span>
+      <span class="kb-nav-count">${(t.linkedItemIds || []).length}</span>
+    </button>
+  `).join('');
+
+  $('#kb-topics-list').innerHTML = normalTopics.map((t) => `
     <button type="button" class="kb-nav-item${state.kbSelection.mode === 'topic' && state.kbSelection.id === t.id ? ' is-active' : ''}" data-kb-mode="topic" data-kb-id="${t.id}">
       <span class="kb-nav-title">${escapeHtml(t.title)}</span>
       <span class="kb-nav-count">${(t.linkedItemIds || []).length}</span>
@@ -683,9 +695,24 @@ function renderKnowledgeBase() {
 
   const canvas = $('#kb-main-canvas');
   if (state.kbSelection.mode === 'topic') {
-    const topic = state.topics.find((t) => t.id === state.kbSelection.id);
+    const topic = state.topics.find((t) => t.id === state.kbSelection.id) || state.topics[0];
     if (!topic) { canvas.innerHTML = ''; return; }
     const linked = topic.linkedItems || [];
+
+    const videoBannerHtml = topic.videoUrl
+      ? `
+        <div class="kb-video-banner">
+          <div class="kb-video-left">
+            ${topic.videoCover ? `<img class="kb-video-thumb" src="${escapeHtml(topic.videoCover)}" alt="" referrerpolicy="no-referrer">` : ''}
+            <div class="vc-meta-info">
+              ${topic.author ? `<div class="vc-meta-author">UP 主：${escapeHtml(topic.author)}</div>` : ''}
+              <div class="vc-meta-vtitle">${escapeHtml(topic.videoTitle || topic.title)}</div>
+            </div>
+          </div>
+          <a href="${escapeHtml(topic.videoUrl)}" target="_blank" rel="noopener noreferrer" class="cta-pill inline-cta">▶ 观看原视频 ↗</a>
+        </div>
+      `
+      : '';
 
     canvas.innerHTML = `
       <div class="kb-doc-head">
@@ -698,6 +725,7 @@ function renderKnowledgeBase() {
           <button type="button" class="danger-link" id="delete-current-topic-btn">删除</button>
         </div>
       </div>
+      ${videoBannerHtml}
       <div class="kb-prose">${renderSimpleMarkdown(topic.content)}</div>
       ${linked.length ? `<div class="kb-compact-grid">${linked.map(renderCompactCard).join('')}</div>` : ''}
     `;
@@ -762,6 +790,7 @@ function populateFormSelects() {
     .join('');
 
   $('#clip-category').innerHTML = `<option value="auto">自动分类</option>${catOptions}`;
+  $('#vc-cat-select').innerHTML = `<option value="auto">智能自动分类</option>${catOptions}`;
   $('#drawer-category-select').innerHTML = catOptions;
   $('#topic-category-select').innerHTML = catOptions;
   $('#ai-cat').innerHTML = catOptions;
@@ -1514,6 +1543,131 @@ function bindEvents() {
       } else if (repo) {
         window.open(repo.url, '_blank', 'noopener,noreferrer');
       }
+    }
+  });
+
+  // 2026 GitHub Top 50 一键导入
+  $('#admin-import-top50-btn').addEventListener('click', async () => {
+    const btn = $('#admin-import-top50-btn');
+    btn.disabled = true;
+    btn.textContent = '导入中…';
+    try {
+      const res = await api('/api/presets/import/github-top50-2026', { method: 'POST' });
+      showToast(`已导入 2026 Top 50（新增 ${res.added} 条，更新 ${res.updated} 条）`);
+      if (res.column?.id) state.kbSelection = { mode: 'topic', id: res.column.id };
+      await loadAll();
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '导入 2026 Top50';
+    }
+  });
+
+  // UP 主视频推荐栏目弹窗
+  let lastVideoPreview = null;
+  const closeVideoModal = () => $('#video-column-modal').classList.add('is-hidden');
+  $('#open-video-col-btn').addEventListener('click', () => {
+    lastVideoPreview = null;
+    $('#vc-url-input').value = '';
+    $('#vc-extra-text').value = '';
+    $('#vc-hint-box').classList.add('is-hidden');
+    $('#vc-create-form').classList.add('is-hidden');
+    $('#video-column-modal').classList.remove('is-hidden');
+    $('#vc-url-input').focus();
+  });
+  $('#close-vc-modal-btn').addEventListener('click', closeVideoModal);
+  $('#cancel-vc-btn').addEventListener('click', closeVideoModal);
+
+  $('#vc-parse-btn').addEventListener('click', async () => {
+    const btn = $('#vc-parse-btn');
+    const url = $('#vc-url-input').value.trim();
+    const extraText = $('#vc-extra-text').value.trim();
+    if (!url && !extraText) {
+      showToast('请先粘贴视频链接或评论区文本', true);
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = '解析中…';
+    try {
+      const data = await api('/api/video-column/preview', {
+        method: 'POST',
+        body: JSON.stringify({ url, extraText })
+      });
+      lastVideoPreview = data;
+
+      const hintBox = $('#vc-hint-box');
+      if (data.hint) {
+        hintBox.textContent = data.hint;
+        hintBox.classList.remove('is-hidden');
+      } else {
+        hintBox.classList.add('is-hidden');
+      }
+
+      $('#vc-meta-card').innerHTML = `
+        ${data.videoCover ? `<img class="vc-meta-cover" src="${escapeHtml(data.videoCover)}" alt="" referrerpolicy="no-referrer">` : ''}
+        <div class="vc-meta-info">
+          <div class="vc-meta-author">UP 主：${escapeHtml(data.author || '未知')}</div>
+          <div class="vc-meta-vtitle">${escapeHtml(data.videoTitle || data.videoUrl || '自定义推荐清单')}</div>
+        </div>
+      `;
+
+      $('#vc-col-title').value = data.suggestedColumnTitle || `《${data.author} 本期推荐》`;
+      $('#vc-repos-label').textContent = `识别到的 GitHub 项目 (${data.repos.length})`;
+      $('#vc-repos-list').innerHTML = data.repos.length
+        ? data.repos.map((r) => `
+            <label class="check-row">
+              <input type="checkbox" value="${escapeHtml(r.url)}" checked>
+              <span style="font-family:var(--font-mono);font-size:12.5px;">${escapeHtml(r.fullName)}</span>
+            </label>
+          `).join('')
+        : '<div style="color:var(--ink-60);font-size:12.5px;padding:6px 2px;">暂未提取到 GitHub 链接，请将 UP 主置顶评论粘贴到上方文本框后再点「解析链接」。</div>';
+
+      $('#vc-create-form').classList.remove('is-hidden');
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '解析链接';
+    }
+  });
+
+  $('#vc-create-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const checkedUrls = Array.from(
+      document.querySelectorAll('#vc-repos-list input[type="checkbox"]:checked')
+    ).map((el) => el.value);
+    if (!checkedUrls.length) {
+      showToast('请至少勾选一个 GitHub 项目', true);
+      return;
+    }
+
+    const btn = $('#vc-submit-btn');
+    btn.disabled = true;
+    btn.textContent = `正在抓取 ${checkedUrls.length} 个项目封面与中文简介…`;
+    try {
+      const res = await api('/api/video-column/create', {
+        method: 'POST',
+        body: JSON.stringify({
+          author: lastVideoPreview?.author || 'UP 主',
+          videoUrl: lastVideoPreview?.videoUrl || $('#vc-url-input').value.trim(),
+          videoTitle: lastVideoPreview?.videoTitle || '',
+          videoCover: lastVideoPreview?.videoCover || '',
+          columnTitle: $('#vc-col-title').value.trim(),
+          categoryId: $('#vc-cat-select').value,
+          repos: checkedUrls
+        })
+      });
+      closeVideoModal();
+      state.kbSelection = { mode: 'topic', id: res.topic.id };
+      showToast(`已生成栏目「${res.topic.title}」，收录 ${res.importedCount} 个项目`);
+      await loadAll();
+      switchView('kb');
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '批量抓取封面并生成栏目';
     }
   });
 }
